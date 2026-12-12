@@ -9,6 +9,7 @@ export interface AddOptions {
   name: string;
   set?: string;
   tags: string[];
+  multicolor?: boolean;
 }
 
 export type AddResult = { ok: true } | { ok: false; errors: string[] };
@@ -26,8 +27,8 @@ export function addIcon(libraryDir: string, sourceFile: string, options: AddOpti
   else if (manifest.icons.some((icon) => icon.name === options.name)) errors.unshift(`an Icon named "${options.name}" already exists`);
   if (errors.length > 0) return { ok: false, errors };
   const iconFile = join(libraryDir, "icons", `${options.name}.svg`);
-  writeFileSync(iconFile, normalizeSvg(svg));
-  manifest.icons.push({ name: options.name, ...(options.set && { set: options.set }), tags: [...new Set(options.tags)] });
+  writeFileSync(iconFile, normalizeSvg(svg, { keepColors: options.multicolor }));
+  manifest.icons.push({ name: options.name, ...(options.set && { set: options.set }), tags: [...new Set(options.tags)], ...(options.multicolor && { multicolor: true }) });
   try {
     writeManifest(libraryDir, manifest);
   } catch (error) {

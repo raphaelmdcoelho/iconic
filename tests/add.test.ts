@@ -167,3 +167,21 @@ test("add records each tag once", () => {
 
   expect(lib.manifest().icons[0].tags).toEqual(["nav", "direction"]);
 });
+
+test("add --multicolor keeps every color untouched and records the flag in the Manifest", () => {
+  const lib = createLibrary();
+  const twoColors = wrap('<path d="M0 0h12v12H0z" fill="#00f"/><path d="M12 12h12v12H12z" fill="#00f"/><path d="M0 12h12v12H0z" fill="#f00"/>');
+  lib.run("add", lib.source(twoColors), "--name", "logo", "--multicolor");
+
+  expect(lib.manifest().icons).toEqual([{ name: "logo", tags: [], multicolor: true }]);
+  expect(lib.icon("logo")).not.toContain("currentColor");
+  expect(lib.icon("logo")).toContain('fill="#00f"');
+});
+
+test("add --multicolor keeps even a single color instead of converting it to currentColor", () => {
+  const lib = createLibrary();
+  lib.run("add", lib.source(ARROW_UP), "--name", "brand-arrow", "--multicolor");
+
+  expect(lib.icon("brand-arrow")).not.toContain("currentColor");
+  expect(lib.icon("brand-arrow")).toContain('stroke="#000"');
+});

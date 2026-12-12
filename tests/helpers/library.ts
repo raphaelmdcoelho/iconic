@@ -6,7 +6,7 @@ import { join } from "node:path";
 const CLI = join(import.meta.dirname, "../../packages/cli/src/index.ts");
 
 export interface Manifest {
-  icons: { name: string; set?: string; tags?: string[] }[];
+  icons: { name: string; set?: string; tags?: string[]; multicolor?: boolean }[];
 }
 
 /** Runs the real CLI exactly as given, without touching the exit status. */

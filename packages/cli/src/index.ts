@@ -15,6 +15,7 @@ try {
       library: { type: "string", default: process.cwd() },
       name: { type: "string" },
       set: { type: "string" },
+      multicolor: { type: "boolean" },
       tag: { type: "string", multiple: true },
     },
   });
@@ -29,8 +30,8 @@ try {
   if (command === "list") {
     for (const name of listIcons(values.library)) console.log(name);
   } else if (command === "add") {
-    if (!file || !values.name) fail("Usage: iconic add <file.svg> --name <name> [--set <set>] [--tag <tag>]...");
-    const result = addIcon(values.library, file, { name: values.name, set: values.set, tags: values.tag ?? [] });
+    if (!file || !values.name) fail("Usage: iconic add <file.svg> --name <name> [--set <set>] [--tag <tag>]... [--multicolor]");
+    const result = addIcon(values.library, file, { name: values.name, set: values.set, tags: values.tag ?? [], multicolor: values.multicolor });
     if (!result.ok) fail(result.errors.join("\n"));
     console.log(`Added ${values.name}`);
   } else {

@@ -5,6 +5,7 @@ export interface ManifestEntry {
   name: string;
   set?: string;
   tags: string[];
+  multicolor?: boolean;
 }
 
 export interface Manifest {
