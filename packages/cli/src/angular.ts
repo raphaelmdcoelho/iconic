@@ -2,12 +2,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { componentName, splitSvg } from "./icon-svg.ts";
-
-export interface LibraryIcon {
-  name: string;
-  svg: string;
-}
+import { componentName, type LibraryIcon, splitSvg } from "./icon-svg.ts";
 
 const PACKAGE_ROOT = join(import.meta.dirname, "..");
 

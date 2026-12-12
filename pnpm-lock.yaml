@@ -251,6 +251,9 @@ importers:
       '@angular/core':
         specifier: '>=17'
         version: 21.2.27(@angular/compiler@21.2.27)(rxjs@7.8.2)
+      '@types/react':
+        specifier: '>=18'
+        version: 18.3.32
       react:
         specifier: '>=18'
         version: 18.3.1

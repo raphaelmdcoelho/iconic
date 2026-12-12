@@ -15,6 +15,7 @@ console.log("RESULT " + JSON.stringify({
   full: html(createElement(icons.IconArrowUp, { size: 32, className: "big", title: "Up" })),
   home: html(createElement(icons.IconHome)),
   logo: html(createElement(icons.IconLogo)),
+  styled: html(createElement(icons.IconStyled)),
   withAttrs: html(createElement(icons.IconLogo, { size: "2em" })),
 }));
 `;
@@ -27,6 +28,7 @@ beforeAll(() => {
   lib.run("add", lib.source(ARROW_UP), "--name", "arrow-up");
   lib.run("add", lib.source(HOME), "--name", "home");
   lib.run("add", lib.source(wrap('<path d="M0 0h12v12H0z" fill="#00ff00" stroke-width="2"/>'), "logo.svg"), "--name", "logo", "--multicolor");
+  lib.run("add", lib.source('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="fill-opacity:.5;stroke-linecap:round" data-set="x"><path d="M0 0h5v5H0z" fill="none" stroke="#000"/></svg>', "styled.svg"), "--name", "styled");
   pkg = installBuiltPackage(lib, { only: "react", inRepo: true });
   if (pkg.build.status !== 0) throw new Error(`build failed: ${pkg.build.stderr}`);
   const r = pkg.run(APP);
@@ -37,7 +39,7 @@ beforeAll(() => {
 afterAll(() => pkg?.cleanup());
 
 test("each Icon is its own named component export of the /react subpath", () => {
-  expect(out.exports).toEqual(["IconArrowUp", "IconHome", "IconLogo"]);
+  expect(out.exports).toEqual(["IconArrowUp", "IconHome", "IconLogo", "IconStyled"]);
   expect(out.home).toContain("<svg");
   expect(out.home).toContain("<path");
 });
@@ -66,6 +68,12 @@ test("a multicolor Icon keeps its own colors and string sizes are passed through
   expect(out.logo).toContain("#00ff00");
   expect(out.logo).not.toContain("currentColor");
   expect(out.withAttrs).toContain('width="2em"');
+});
+
+test("root style and data-* attributes of an Icon render as written", () => {
+  expect(out.styled).toContain("fill-opacity:.5");
+  expect(out.styled).toContain("stroke-linecap:round");
+  expect(out.styled).toContain('data-set="x"');
 });
 
 test("the /react subpath ships type declarations for exactly the exported Icons", () => {

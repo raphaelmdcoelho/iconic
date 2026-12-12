@@ -3,6 +3,8 @@ import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { Target } from "../../packages/cli/src/build.ts";
+
 const CLI = join(import.meta.dirname, "../../packages/cli/src/index.ts");
 
 export interface Manifest {
@@ -49,7 +51,7 @@ const PACKAGE_JSON = join(import.meta.dirname, "../../packages/iconic/package.js
  * Builds the Package from a Library and lays it out as an installed dependency of a temporary
  * Consumer project, so `run` can import it by name exactly as a real Consumer would.
  */
-export function installBuiltPackage(lib: { dir: string }, options: { only?: "svg" | "angular" | "react"; inRepo?: boolean } = {}) {
+export function installBuiltPackage(lib: { dir: string }, options: { only?: Target; inRepo?: boolean } = {}) {
   // A Consumer inside the repo resolves @angular/* from the repo's node_modules, like an app with Angular installed.
   const parent = options.inRepo ? join(import.meta.dirname, "../../.tmp-consumers") : tmpdir();
   mkdirSync(parent, { recursive: true });

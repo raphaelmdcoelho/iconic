@@ -1,3 +1,8 @@
+export interface LibraryIcon {
+  name: string;
+  svg: string;
+}
+
 export interface SvgParts {
   /** Root <svg> attributes worth keeping on a component; the component owns size, class and accessibility, and xmlns is implied. */
   attributes: [name: string, value: string][];
@@ -17,7 +22,7 @@ export function splitSvg(svg: string): SvgParts {
     .map(([, name, value]) => [name, value] as [string, string])
     .filter(([name]) => !OWNED_BY_COMPONENT.test(name));
   const unsafe = attributes.find(([, value]) => /[{}@]/.test(value));
-  if (unsafe) throw new Error(`Icon root attribute ${unsafe[0]} contains characters Angular templates cannot carry safely`);
+  if (unsafe) throw new Error(`Icon root attribute ${unsafe[0]} contains {, } or @, which template syntax could misread`);
   return { attributes, inner: match[2] };
 }
 

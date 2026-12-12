@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildAngular, type LibraryIcon } from "./angular.ts";
+import { buildAngular } from "./angular.ts";
+import type { LibraryIcon } from "./icon-svg.ts";
 import { buildReact } from "./react.ts";
 import { writeSubpath } from "./subpath.ts";
 import { KEBAB_CASE, readManifest } from "./library.ts";
