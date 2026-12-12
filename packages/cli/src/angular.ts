@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { splitSvg } from "./icon-svg.ts";
+import { componentName, splitSvg } from "./icon-svg.ts";
 
 export interface LibraryIcon {
   name: string;
@@ -10,11 +10,6 @@ export interface LibraryIcon {
 }
 
 const PACKAGE_ROOT = join(import.meta.dirname, "..");
-
-/** "arrow-up" -> "IconArrowUp"; always prefixed, so digits and reserved words need no special case. */
-export function componentName(iconName: string): string {
-  return "Icon" + iconName.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join("");
-}
 
 // Angular template syntax treats @, { and } specially; as character references they are plain text. <style> and <script>
 // are raw text, where references are not decoded, so they are left alone.

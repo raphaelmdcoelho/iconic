@@ -20,3 +20,8 @@ export function splitSvg(svg: string): SvgParts {
   if (unsafe) throw new Error(`Icon root attribute ${unsafe[0]} contains characters Angular templates cannot carry safely`);
   return { attributes, inner: match[2] };
 }
+
+/** "arrow-up" -> "IconArrowUp"; always prefixed, so digits and reserved words need no special case. */
+export function componentName(iconName: string): string {
+  return "Icon" + iconName.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join("");
+}

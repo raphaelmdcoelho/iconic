@@ -1,6 +1,8 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildAngular, type LibraryIcon } from "./angular.ts";
+import { buildReact } from "./react.ts";
+import { writeSubpath } from "./subpath.ts";
 import { KEBAB_CASE, readManifest } from "./library.ts";
 
 // Names that cannot be a module-scope binding; an Icon with one of these names gets the "icon" prefix.
@@ -16,7 +18,7 @@ export function exportName(iconName: string): string {
   return /^\d/.test(camel) || RESERVED.has(camel) ? `icon${camel[0].toUpperCase()}${camel.slice(1)}` : camel;
 }
 
-export const TARGETS = ["svg", "angular"] as const;
+export const TARGETS = ["svg", "angular", "react"] as const;
 export type Target = (typeof TARGETS)[number];
 export const isTarget = (value: string): value is Target => (TARGETS as readonly string[]).includes(value);
 
@@ -39,25 +41,15 @@ export function buildPackage(libraryDir: string, outDir: string, only?: Target):
     return { name, identifier, svg };
   });
   // Angular first: it is the build that can fail on Icon content, and a failure must not leave /svg rewritten.
-  if (only !== "svg") buildAngular(icons, outDir);
-  if (only !== "angular") buildSvg(icons, outDir);
+  if (only === undefined || only === "angular") buildAngular(icons, outDir);
+  if (only === undefined || only === "react") buildReact(icons, outDir);
+  if (only === undefined || only === "svg") buildSvg(icons, outDir);
 }
 
 function buildSvg(icons: (LibraryIcon & { identifier: string })[], outDir: string): void {
   const emit = (line: (icon: (typeof icons)[number]) => string) => icons.map(line).join("") || "export {};\n";
-
-  // Stage the new output and swap it in last, so a failed build never leaves a half-written subpath.
-  // shortcut: rm then rename is not one atomic step; fine for a single-owner build, use a symlink swap if that ever matters.
-  const svgDir = join(outDir, "svg");
-  const staging = join(outDir, ".svg-staging");
-  try {
-    rmSync(staging, { recursive: true, force: true });
-    mkdirSync(staging, { recursive: true });
-    writeFileSync(join(staging, "index.js"), emit(({ identifier, svg }) => `export const ${identifier} = ${JSON.stringify(svg)};\n`));
-    writeFileSync(join(staging, "index.d.ts"), emit(({ identifier }) => `export declare const ${identifier}: string;\n`));
-    rmSync(svgDir, { recursive: true, force: true });
-    renameSync(staging, svgDir);
-  } finally {
-    rmSync(staging, { recursive: true, force: true });
-  }
+  writeSubpath(outDir, "svg", {
+    "index.js": emit(({ identifier, svg }) => `export const ${identifier} = ${JSON.stringify(svg)};\n`),
+    "index.d.ts": emit(({ identifier }) => `export declare const ${identifier}: string;\n`),
+  });
 }

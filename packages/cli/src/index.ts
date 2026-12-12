@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { addIcon } from "./add.ts";
-import { buildPackage, isTarget } from "./build.ts";
+import { buildPackage, isTarget, TARGETS } from "./build.ts";
 import { listIcons } from "./library.ts";
 
 function fail(message: string): never {
@@ -38,8 +38,8 @@ try {
     if (!result.ok) fail(result.errors.join("\n"));
     console.log(`Added ${values.name}`);
   } else if (command === "build") {
-    if (!values.out) fail("Usage: iconic build --out <dir> [--library <dir>] [--only svg|angular]");
-    if (values.only !== undefined && !isTarget(values.only)) fail('--only must be "svg" or "angular"');
+    if (!values.out) fail(`Usage: iconic build --out <dir> [--library <dir>] [--only ${TARGETS.join("|")}]`);
+    if (values.only !== undefined && !isTarget(values.only)) fail(`--only must be one of ${TARGETS.join(", ")}`);
     buildPackage(values.library, values.out, values.only);
     console.log(`Built Package into ${values.out}`);
   } else {

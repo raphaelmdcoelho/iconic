@@ -1,0 +1,80 @@
+import { afterAll, beforeAll, expect, test } from "vitest";
+import { createLibrary, installBuiltPackage } from "./helpers/library.ts";
+import { ARROW_UP, HOME, wrap } from "./helpers/svg.ts";
+
+// A Consumer that renders the built Package's components to static HTML with react-dom/server.
+const APP = `
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as icons from "@raphaelmdcoelho/iconic/react";
+
+const html = (element) => renderToStaticMarkup(element);
+console.log("RESULT " + JSON.stringify({
+  exports: Object.keys(icons).sort(),
+  plain: html(createElement(icons.IconArrowUp)),
+  full: html(createElement(icons.IconArrowUp, { size: 32, className: "big", title: "Up" })),
+  home: html(createElement(icons.IconHome)),
+  logo: html(createElement(icons.IconLogo)),
+  withAttrs: html(createElement(icons.IconLogo, { size: "2em" })),
+}));
+`;
+
+let out: Record<string, any>;
+let pkg: ReturnType<typeof installBuiltPackage>;
+
+beforeAll(() => {
+  const lib = createLibrary();
+  lib.run("add", lib.source(ARROW_UP), "--name", "arrow-up");
+  lib.run("add", lib.source(HOME), "--name", "home");
+  lib.run("add", lib.source(wrap('<path d="M0 0h12v12H0z" fill="#00ff00" stroke-width="2"/>'), "logo.svg"), "--name", "logo", "--multicolor");
+  pkg = installBuiltPackage(lib, { only: "react", inRepo: true });
+  if (pkg.build.status !== 0) throw new Error(`build failed: ${pkg.build.stderr}`);
+  const r = pkg.run(APP);
+  if (r.status !== 0) throw new Error(`render failed: ${r.stderr}`);
+  out = JSON.parse(r.stdout.split("\n").find((line) => line.startsWith("RESULT "))!.slice("RESULT ".length));
+}, 120_000);
+
+afterAll(() => pkg?.cleanup());
+
+test("each Icon is its own named component export of the /react subpath", () => {
+  expect(out.exports).toEqual(["IconArrowUp", "IconHome", "IconLogo"]);
+  expect(out.home).toContain("<svg");
+  expect(out.home).toContain("<path");
+});
+
+test("an Icon renders decorative by default at 24px with currentColor", () => {
+  expect(out.plain).toContain('width="24"');
+  expect(out.plain).toContain('height="24"');
+  expect(out.plain).toContain('viewBox="0 0 24 24"');
+  expect(out.plain).toContain('stroke="currentColor"');
+  expect(out.plain).toContain('aria-hidden="true"');
+  expect(out.plain).not.toContain("role=");
+  expect(out.plain).not.toContain("<title");
+});
+
+test("size, className and title control the rendered Icon and make it accessible", () => {
+  expect(out.full).toContain('width="32"');
+  expect(out.full).toContain('height="32"');
+  expect(out.full).toContain('class="big"');
+  expect(out.full).toContain('role="img"');
+  expect(out.full).toContain('aria-label="Up"');
+  expect(out.full).toContain("<title>Up</title>");
+  expect(out.full).not.toContain("aria-hidden");
+});
+
+test("a multicolor Icon keeps its own colors and string sizes are passed through", () => {
+  expect(out.logo).toContain("#00ff00");
+  expect(out.logo).not.toContain("currentColor");
+  expect(out.withAttrs).toContain('width="2em"');
+});
+
+test("the /react subpath ships type declarations for exactly the exported Icons", () => {
+  const ok = pkg.typecheck(
+    'import { IconArrowUp } from "@raphaelmdcoelho/iconic/react";\nexport const el = IconArrowUp({ size: 16, title: "x" });\n',
+  );
+  expect(ok.output).toBe("");
+  const bad = pkg.typecheck('import { IconNope } from "@raphaelmdcoelho/iconic/react";\nexport { IconNope };\n');
+  expect(bad.status).not.toBe(0);
+  const wrongProp = pkg.typecheck('import { IconHome } from "@raphaelmdcoelho/iconic/react";\nexport const el = IconHome({ colour: "red" });\n');
+  expect(wrongProp.status).not.toBe(0);
+});

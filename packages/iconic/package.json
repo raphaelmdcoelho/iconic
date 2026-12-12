@@ -4,17 +4,46 @@
   "description": "Personal icon library",
   "type": "module",
   "sideEffects": false,
-  "repository": { "type": "git", "url": "git+https://github.com/raphaelmdcoelho/iconic.git" },
-  "publishConfig": { "registry": "https://npm.pkg.github.com" },
-  "files": ["dist"],
-  "exports": {
-    "./svg": { "types": "./dist/svg/index.d.ts", "default": "./dist/svg/index.js" },
-    "./angular": { "types": "./dist/angular/types/iconic-angular.d.ts", "default": "./dist/angular/fesm2022/iconic-angular.mjs" }
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raphaelmdcoelho/iconic.git"
   },
-  "peerDependencies": { "@angular/core": ">=17" },
-  "peerDependenciesMeta": { "@angular/core": { "optional": true } },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    "./svg": {
+      "types": "./dist/svg/index.d.ts",
+      "default": "./dist/svg/index.js"
+    },
+    "./angular": {
+      "types": "./dist/angular/types/iconic-angular.d.ts",
+      "default": "./dist/angular/fesm2022/iconic-angular.mjs"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "default": "./dist/react/index.js"
+    }
+  },
+  "peerDependencies": {
+    "@angular/core": ">=17",
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
   "scripts": {
     "build": "node ../cli/dist/index.js build --library ../.. --out dist"
   },
-  "devDependencies": { "@iconic/cli": "workspace:*" }
+  "devDependencies": {
+    "@iconic/cli": "workspace:*"
+  }
 }
