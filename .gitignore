@@ -1,2 +1,4 @@
 node_modules
 dist
+.tmp-consumers
+.angular-build

@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { buildAngular } from "./angular.ts";
 import { KEBAB_CASE, readManifest } from "./library.ts";
 
 // Names that cannot be a module-scope binding; an Icon with one of these names gets the "icon" prefix.
@@ -15,8 +16,10 @@ export function exportName(iconName: string): string {
   return /^\d/.test(camel) || RESERVED.has(camel) ? `icon${camel[0].toUpperCase()}${camel.slice(1)}` : camel;
 }
 
-/** Builds the Package's files (currently the /svg subpath) from a Library into outDir. */
-export function buildPackage(libraryDir: string, outDir: string): void {
+export type Target = "svg" | "angular";
+
+/** Builds the Package's subpaths from a Library into outDir; `only` limits the build to one subpath. */
+export function buildPackage(libraryDir: string, outDir: string, only?: Target): void {
   const taken = new Map<string, string>();
   const icons = readManifest(libraryDir).icons.map(({ name }) => {
     // The Manifest is hand-editable, so its names are re-checked before they reach a path or generated code.
@@ -31,8 +34,13 @@ export function buildPackage(libraryDir: string, outDir: string): void {
     } catch {
       throw new Error(`Icon "${name}" is in the Manifest but icons/${name}.svg is missing`);
     }
-    return { identifier, svg };
+    return { name, identifier, svg };
   });
+  if (only !== "angular") buildSvg(icons, outDir);
+  if (only !== "svg") buildAngular(icons, outDir);
+}
+
+function buildSvg(icons: { identifier: string; svg: string }[], outDir: string): void {
   const emit = (line: (icon: (typeof icons)[number]) => string) => icons.map(line).join("") || "export {};\n";
 
   // Stage the new output and swap it in last, so a failed build never leaves a half-written subpath.

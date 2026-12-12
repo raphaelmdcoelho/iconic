@@ -49,13 +49,16 @@ const PACKAGE_JSON = join(import.meta.dirname, "../../packages/iconic/package.js
  * Builds the Package from a Library and lays it out as an installed dependency of a temporary
  * Consumer project, so `run` can import it by name exactly as a real Consumer would.
  */
-export function installBuiltPackage(lib: { dir: string }) {
-  const consumer = mkdtempSync(join(tmpdir(), "iconic-consumer-"));
+export function installBuiltPackage(lib: { dir: string }, options: { only?: "svg" | "angular"; inRepo?: boolean } = {}) {
+  // A Consumer inside the repo resolves @angular/* from the repo's node_modules, like an app with Angular installed.
+  const parent = options.inRepo ? join(import.meta.dirname, "../../.tmp-consumers") : tmpdir();
+  mkdirSync(parent, { recursive: true });
+  const consumer = mkdtempSync(join(parent, "iconic-consumer-"));
   const installed = join(consumer, "node_modules/@raphaelmdcoelho/iconic");
   mkdirSync(installed, { recursive: true });
   copyFileSync(PACKAGE_JSON, join(installed, "package.json"));
   const distDir = join(installed, "dist");
-  const rebuild = () => runCli("build", "--library", lib.dir, "--out", distDir);
+  const rebuild = () => runCli("build", "--library", lib.dir, "--out", distDir, "--only", options.only ?? "svg");
   return {
     distDir,
     rebuild,

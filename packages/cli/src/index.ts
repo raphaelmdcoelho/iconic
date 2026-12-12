@@ -18,6 +18,7 @@ try {
       set: { type: "string" },
       multicolor: { type: "boolean" },
       out: { type: "string" },
+      only: { type: "string" },
       tag: { type: "string", multiple: true },
     },
   });
@@ -37,8 +38,9 @@ try {
     if (!result.ok) fail(result.errors.join("\n"));
     console.log(`Added ${values.name}`);
   } else if (command === "build") {
-    if (!values.out) fail("Usage: iconic build --out <dir> [--library <dir>]");
-    buildPackage(values.library, values.out);
+    if (!values.out) fail("Usage: iconic build --out <dir> [--library <dir>] [--only svg|angular]");
+    if (values.only !== undefined && values.only !== "svg" && values.only !== "angular") fail('--only must be "svg" or "angular"');
+    buildPackage(values.library, values.out, values.only);
     console.log(`Built Package into ${values.out}`);
   } else {
     fail(`Unknown command: ${command ?? "(none)"}`);

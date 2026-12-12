@@ -7,6 +7,12 @@
     "typecheck": "tsc -p . --noEmit"
   },
   "dependencies": {
-    "svgo": "^4.1.0"
+    "@angular/compiler": "^21.2.27",
+    "@angular/compiler-cli": "^21.2.27",
+    "@angular/core": "^21.2.27",
+    "ng-packagr": "^21.2.7",
+    "rxjs": "^7.8.2",
+    "svgo": "^4.1.0",
+    "tslib": "^2.9.1"
   }
 }
