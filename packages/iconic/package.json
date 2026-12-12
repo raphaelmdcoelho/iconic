@@ -1,0 +1,11 @@
+{
+  "name": "@raphaelmdcoelho/iconic",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p . --noEmit false --outDir dist --declaration --allowImportingTsExtensions false",
+    "typecheck": "tsc -p . --noEmit"
+  }
+}

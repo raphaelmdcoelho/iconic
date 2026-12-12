@@ -1,0 +1,9 @@
+{
+  "name": "@iconic/cli",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p . --noEmit false --outDir dist --allowImportingTsExtensions false",
+    "typecheck": "tsc -p . --noEmit"
+  }
+}
