@@ -183,5 +183,21 @@ test("add --multicolor keeps even a single color instead of converting it to cur
   lib.run("add", lib.source(ARROW_UP), "--name", "brand-arrow", "--multicolor");
 
   expect(lib.icon("brand-arrow")).not.toContain("currentColor");
-  expect(lib.icon("brand-arrow")).toContain('stroke="#000"');
+  expect(lib.icon("brand-arrow")).toContain('stroke="#000000"');
+});
+
+test("add --multicolor keeps the literal color values instead of shortening them", () => {
+  const lib = createLibrary();
+  lib.run("add", lib.source(wrap('<path d="M0 0h12v12H0z" fill="#00ff00"/><path d="M12 12h12v12H12z" fill="rgb(255,0,0)"/>')), "--name", "literal", "--multicolor");
+
+  expect(lib.icon("literal")).toContain('fill="#00ff00"');
+  expect(lib.icon("literal")).toContain('fill="rgb(255,0,0)"');
+});
+
+test("add --multicolor still rejects an unsafe Source SVG and a duplicate name", () => {
+  const lib = createLibrary();
+  expect(lib.tryRun("add", lib.source(wrap("<script>1</script>")), "--name", "bad", "--multicolor").status).toBe(1);
+  lib.run("add", lib.source(ARROW_UP), "--name", "dup", "--multicolor");
+  expect(lib.tryRun("add", lib.source(ARROW_UP), "--name", "dup", "--multicolor").status).toBe(1);
+  expect(lib.manifest().icons).toHaveLength(1);
 });

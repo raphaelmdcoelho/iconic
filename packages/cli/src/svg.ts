@@ -96,12 +96,13 @@ function isLiteralColor(value: string): boolean {
 }
 
 /** Optimizes a validated Source SVG into the canonical Icon file. */
-export function normalizeSvg(svg: string, { keepColors = false } = {}): string {
+export function normalizeSvg(svg: string, { multicolor = false } = {}): string {
   return optimize(svg, {
     plugins: [
-      "preset-default",
+      // multicolor Icons keep their literal color values, so SVGO may not rewrite them
+      { name: "preset-default", params: { overrides: { convertColors: multicolor ? false : undefined } } },
       "removeDimensions",
-      ...(keepColors ? [] : [singleColorToCurrentColor]),
+      ...(multicolor ? [] : [singleColorToCurrentColor]),
     ],
   }).data;
 }

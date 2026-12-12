@@ -36,10 +36,14 @@ _Avoid_: Bundle, release
 An app of the owner that installs the Package and uses its Icons.
 _Avoid_: Client, host app
 
+**Multicolor**:
+A flag on an Icon meaning it keeps its own literal colors instead of inheriting the text color.
+_Avoid_: Colored, brand icon
+
 **Alias**:
 A deprecated former name of an Icon that still resolves for one minor cycle after a rename.
 _Avoid_: Redirect, legacy name
 
 **Manifest**:
-The single `icons.json` file listing every Icon's name, Set, Tags and Aliases.
+The single `icons.json` file listing every Icon's name, Set, Tags, multicolor flag and Aliases.
 _Avoid_: Index, registry
