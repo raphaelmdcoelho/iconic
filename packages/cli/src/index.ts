@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { addIcon } from "./add.ts";
+import { buildPackage } from "./build.ts";
 import { listIcons } from "./library.ts";
 
 function fail(message: string): never {
@@ -16,6 +17,7 @@ try {
       name: { type: "string" },
       set: { type: "string" },
       multicolor: { type: "boolean" },
+      out: { type: "string" },
       tag: { type: "string", multiple: true },
     },
   });
@@ -34,6 +36,10 @@ try {
     const result = addIcon(values.library, file, { name: values.name, set: values.set, tags: values.tag ?? [], multicolor: values.multicolor });
     if (!result.ok) fail(result.errors.join("\n"));
     console.log(`Added ${values.name}`);
+  } else if (command === "build") {
+    if (!values.out) fail("Usage: iconic build --out <dir> [--library <dir>]");
+    buildPackage(values.library, values.out);
+    console.log(`Built Package into ${values.out}`);
   } else {
     fail(`Unknown command: ${command ?? "(none)"}`);
   }

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -38,6 +38,27 @@ export function createLibrary(manifest: Manifest = { icons: [] }, svgs: Record<s
       const r = runCli(...args, "--library", dir);
       if (r.status !== 0) throw new Error(`iconic ${args.join(" ")} failed: ${r.stderr}`);
       return r.stdout;
+    },
+  };
+}
+
+const PACKAGE_JSON = join(import.meta.dirname, "../../packages/iconic/package.json");
+
+/**
+ * Builds the Package from a Library and lays it out as an installed dependency of a temporary
+ * Consumer project, so `run` can import it by name exactly as a real Consumer would.
+ */
+export function buildPackage(lib: { dir: string }) {
+  const consumer = mkdtempSync(join(tmpdir(), "iconic-consumer-"));
+  const installed = join(consumer, "node_modules/@raphaelmdcoelho/iconic");
+  mkdirSync(installed, { recursive: true });
+  copyFileSync(PACKAGE_JSON, join(installed, "package.json"));
+  return {
+    build: runCli("build", "--library", lib.dir, "--out", join(installed, "dist")),
+    /** Runs an ES module script inside the Consumer project. */
+    run(script: string) {
+      const r = spawnSync("node", ["--input-type=module", "-e", script], { cwd: consumer, encoding: "utf8" });
+      return { status: r.status, stdout: r.stdout, stderr: r.stderr };
     },
   };
 }

@@ -1,11 +1,17 @@
 {
   "name": "@raphaelmdcoelho/iconic",
   "version": "0.0.0",
+  "description": "Personal icon library",
   "type": "module",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "sideEffects": false,
+  "repository": { "type": "git", "url": "git+https://github.com/raphaelmdcoelho/iconic.git" },
+  "publishConfig": { "registry": "https://npm.pkg.github.com" },
+  "files": ["dist"],
+  "exports": {
+    "./svg": { "types": "./dist/svg/index.d.ts", "default": "./dist/svg/index.js" }
+  },
   "scripts": {
-    "build": "tsc -p . --noEmit false --outDir dist --declaration --rewriteRelativeImportExtensions",
-    "typecheck": "tsc -p . --noEmit"
-  }
+    "build": "node ../cli/dist/index.js build --library ../.. --out dist"
+  },
+  "devDependencies": { "@iconic/cli": "workspace:*" }
 }

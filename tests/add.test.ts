@@ -2,8 +2,7 @@ import { chmodSync, readdirSync, rmSync } from "node:fs";
 import { expect, test } from "vitest";
 import { createLibrary } from "./helpers/library.ts";
 
-const ARROW_UP =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000000" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+import { ARROW_UP, wrap } from "./helpers/svg.ts";
 
 test("add imports a Source SVG as an Icon with its Manifest entry and keeps no copy of the source", () => {
   const lib = createLibrary();
@@ -104,8 +103,6 @@ test("add reports a missing Source SVG file without a stack trace", () => {
   expect(r.stderr).toContain("/nonexistent/icon.svg");
   expect(r.stderr).not.toContain("node:internal");
 });
-
-const wrap = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${inner}</svg>`;
 
 test.each([
   ["a CSS url() in uppercase with a space", '<path d="M0 0" style="fill:URL( \'http://e.com/x\')"/>'],
