@@ -135,6 +135,22 @@ test("a build that cannot write leaves the previously built Package working", ()
   expect(pkg.run('import { home } from "@raphaelmdcoelho/iconic/svg"; console.log(typeof home);').stdout.trim()).toBe("string");
 });
 
+test("an Icon the /angular build rejects leaves the previously built Package untouched, /svg included", () => {
+  const lib = createLibrary();
+  lib.run("add", lib.source(HOME), "--name", "home");
+  const pkg = installBuiltPackage(lib);
+  const show = () => pkg.run('import { home } from "@raphaelmdcoelho/iconic/svg"; console.log(home);').stdout;
+  const before = show();
+
+  // a hand-edited Icon whose root tag could act as an Angular event binding
+  writeFileSync(join(lib.dir, "icons", "home.svg"), '<svg viewBox="0 0 24 24" (click)="x()"><path d="M0 0"/></svg>');
+  const r = lib.tryRun("build", "--out", pkg.distDir);
+
+  expect(r.status).toBe(1);
+  expect(r.stderr).toContain("(click)");
+  expect(show()).toBe(before);
+});
+
 test("the /svg subpath ships type declarations for exactly the exported Icons", () => {
   const lib = createLibrary();
   lib.run("add", lib.source(ARROW_UP), "--name", "arrow-up");

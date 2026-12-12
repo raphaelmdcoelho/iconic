@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -61,6 +61,7 @@ export function installBuiltPackage(lib: { dir: string }, options: { only?: "svg
   const rebuild = () => runCli("build", "--library", lib.dir, "--out", distDir, "--only", options.only ?? "svg");
   return {
     distDir,
+    cleanup: () => rmSync(consumer, { recursive: true, force: true }),
     rebuild,
     build: rebuild(),
     /** Typechecks a TypeScript file inside the Consumer project, as a TypeScript Consumer would. */

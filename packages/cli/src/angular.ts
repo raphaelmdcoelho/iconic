@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { splitSvg } from "./icon-svg.ts";
 
-export interface BuiltIcon {
+export interface LibraryIcon {
   name: string;
   svg: string;
 }
@@ -16,16 +16,20 @@ export function componentName(iconName: string): string {
   return "Icon" + iconName.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join("");
 }
 
-// Angular template syntax treats @, { and } specially; as character references they are plain text.
-const escapeTemplate = (text: string) => text.replace(/@/g, "&#64;").replace(/\{/g, "&#123;").replace(/\}/g, "&#125;");
+// Angular template syntax treats @, { and } specially; as character references they are plain text. <style> and <script>
+// are raw text, where references are not decoded, so they are left alone.
+const escapeInner = (inner: string) =>
+  inner.replace(/(<(style|script)\b[^>]*>[\s\S]*?<\/\2\s*>)|[@{}]/gi, (match, raw?: string) =>
+    raw ? match : `&#${match.charCodeAt(0)};`,
+  );
 
-function componentSource({ name, svg }: BuiltIcon): string {
+function componentSource({ name, svg }: LibraryIcon): string {
   const { attributes, inner } = splitSvg(svg);
-  const rootAttributes = attributes.map(([n, v]) => `${n}="${escapeTemplate(v)}"`).join(" ");
+  const rootAttributes = attributes.map(([n, v]) => `${n}="${v}"`).join(" ");
   const template =
     `<svg ${rootAttributes} [attr.width]="size" [attr.height]="size" [attr.class]="className || null" ` +
     `[attr.aria-hidden]="title ? null : 'true'" [attr.role]="title ? 'img' : null" [attr.aria-label]="title || null">` +
-    `@if (title) {<title>{{ title }}</title>}${escapeTemplate(inner)}</svg>`;
+    `@if (title) {<title>{{ title }}</title>}<g ngNonBindable>${escapeInner(inner)}</g></svg>`;
   return `import { Component, Input } from "@angular/core";
 
 @Component({
@@ -51,7 +55,7 @@ function ngPackagrBin(): string {
 }
 
 /** Compiles one standalone Angular component per Icon with ng-packagr and writes them to outDir/angular. */
-export function buildAngular(icons: BuiltIcon[], outDir: string): void {
+export function buildAngular(icons: LibraryIcon[], outDir: string): void {
   // Built inside this package so @angular/* resolves from its node_modules, wherever outDir is. Not under
   // node_modules itself: ng-packagr's typings bundler treats every file below a node_modules path as external.
   const cache = join(PACKAGE_ROOT, ".angular-build");
@@ -64,10 +68,10 @@ export function buildAngular(icons: BuiltIcon[], outDir: string): void {
       join(work, "src", "public-api.ts"),
       icons.map(({ name }) => `export { ${componentName(name)} } from "./${name}";\n`).join("") || "export {};\n",
     );
-    const json = (file: string, data: unknown) => writeFileSync(join(work, file), JSON.stringify(data, null, 2));
-    json("package.json", { name: "iconic-angular", version: "0.0.0", peerDependencies: { "@angular/core": ">=17" } });
-    json("ng-package.json", { dest: "dist", lib: { entryFile: "src/public-api.ts", flatModuleFile: "iconic-angular" } });
-    json("tsconfig.lib.json", {
+    const writeJson = (file: string, data: unknown) => writeFileSync(join(work, file), JSON.stringify(data, null, 2));
+    writeJson("package.json", { name: "iconic-angular", version: "0.0.0", peerDependencies: { "@angular/core": ">=17" } });
+    writeJson("ng-package.json", { dest: "dist", lib: { entryFile: "src/public-api.ts", flatModuleFile: "iconic-angular" } });
+    writeJson("tsconfig.lib.json", {
       compilerOptions: {
         target: "ES2022",
         module: "ES2022",
@@ -82,8 +86,8 @@ export function buildAngular(icons: BuiltIcon[], outDir: string): void {
       angularCompilerOptions: { strictTemplates: true, compilationMode: "partial" },
     });
 
-    const r = spawnSync(process.execPath, [ngPackagrBin(), "-p", "ng-package.json", "-c", "tsconfig.lib.json"], { cwd: work, encoding: "utf8" });
-    if (r.status !== 0) throw new Error(`ng-packagr failed:\n${r.stdout}${r.stderr}`);
+    const ngPackagr = spawnSync(process.execPath, [ngPackagrBin(), "-p", "ng-package.json", "-c", "tsconfig.lib.json"], { cwd: work, encoding: "utf8" });
+    if (ngPackagr.status !== 0) throw new Error(`ng-packagr failed:\n${ngPackagr.stdout}${ngPackagr.stderr}`);
 
     const target = join(outDir, "angular");
     rmSync(target, { recursive: true, force: true });
