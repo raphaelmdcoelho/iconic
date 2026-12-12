@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { chmodSync, readdirSync, rmSync } from "node:fs";
 import { expect, test } from "vitest";
 import { createLibrary } from "./helpers/library.ts";
 
@@ -103,4 +103,67 @@ test("add reports a missing Source SVG file without a stack trace", () => {
   expect(r.status).toBe(1);
   expect(r.stderr).toContain("/nonexistent/icon.svg");
   expect(r.stderr).not.toContain("node:internal");
+});
+
+const wrap = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${inner}</svg>`;
+
+test.each([
+  ["a CSS url() in uppercase with a space", '<path d="M0 0" style="fill:URL( \'http://e.com/x\')"/>'],
+  ["a SMIL <set> that rewrites href", '<a href="#x"><path d="M0 0"/><set attributeName="href" to="javascript:alert(1)"/></a>'],
+  ["a SMIL <animate> that targets an event handler", '<path d="M0 0"><animate attributeName="onclick" to="alert(1)"/></path>'],
+])("add rejects %s", (_label, inner) => {
+  const lib = createLibrary();
+  const r = lib.tryRun("add", lib.source(wrap(inner)), "--name", "sneaky");
+
+  expect(r.status).toBe(1);
+  expect(lib.manifest()).toEqual({ icons: [] });
+});
+
+test.each([
+  ["a path with an explicit color next to one with the implicit default", '<path d="M0 0h8v8H0z" fill="#00f"/><path d="M8 8h8v8H8z"/>'],
+  ["a color declared in a style attribute", '<path d="M0 0h8v8H0z" fill="#00f"/><path d="M8 8h8v8H8z" style="fill:red"/>'],
+  [
+    "a gradient next to a solid color",
+    '<defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#0f0"/></linearGradient></defs><path d="M0 0h8v8H0z" fill="url(#g)"/><path d="M8 8h8v8H8z" fill="#00f"/>',
+  ],
+])("add does not convert to currentColor when the Icon has %s", (_label, inner) => {
+  const lib = createLibrary();
+  lib.run("add", lib.source(wrap(inner)), "--name", "mixed");
+
+  expect(lib.icon("mixed")).not.toContain("currentColor");
+});
+
+test("add inherits a color set on a group and converts it when it is the only color", () => {
+  const lib = createLibrary();
+  lib.run("add", lib.source(wrap('<g fill="#00f"><path d="M0 0h8v8H0z"/><path d="M8 8h8v8H8z"/></g>')), "--name", "grouped");
+
+  expect(lib.icon("grouped")).toContain('fill="currentColor"');
+  expect(lib.icon("grouped")).not.toContain("#00f");
+});
+
+test("add leaves no orphan SVG behind when the Manifest cannot be written", () => {
+  const lib = createLibrary();
+  chmodSync(`${lib.dir}/icons.json`, 0o444);
+  const r = lib.tryRun("add", lib.source(ARROW_UP), "--name", "arrow-up");
+
+  expect(r.status).toBe(1);
+  expect(r.stderr).not.toContain("node:internal");
+  expect(readdirSync(`${lib.dir}/icons`)).toEqual([]);
+});
+
+test("add reports a Library without a Manifest in one line, with no stack trace", () => {
+  const lib = createLibrary();
+  rmSync(`${lib.dir}/icons.json`);
+  const r = lib.tryRun("add", lib.source(ARROW_UP), "--name", "arrow-up");
+
+  expect(r.status).toBe(1);
+  expect(r.stderr).toContain("icons.json");
+  expect(r.stderr).not.toContain("node:internal");
+});
+
+test("add records each tag once", () => {
+  const lib = createLibrary();
+  lib.run("add", lib.source(ARROW_UP), "--name", "arrow-up", "--tag", "nav", "--tag", "nav", "--tag", "direction");
+
+  expect(lib.manifest().icons[0].tags).toEqual(["nav", "direction"]);
 });

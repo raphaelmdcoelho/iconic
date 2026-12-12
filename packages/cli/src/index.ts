@@ -25,13 +25,17 @@ try {
 const { values, positionals } = parsed;
 const [command, file] = positionals;
 
-if (command === "list") {
-  for (const name of listIcons(values.library)) console.log(name);
-} else if (command === "add") {
-  if (!file || !values.name) fail("Usage: iconic add <file.svg> --name <name> [--set <set>] [--tag <tag>]...");
-  const result = addIcon(values.library, file, { name: values.name, set: values.set, tags: values.tag ?? [] });
-  if (!result.ok) fail(result.errors.join("\n"));
-  console.log(`Added ${values.name}`);
-} else {
-  fail(`Unknown command: ${command ?? "(none)"}`);
+try {
+  if (command === "list") {
+    for (const name of listIcons(values.library)) console.log(name);
+  } else if (command === "add") {
+    if (!file || !values.name) fail("Usage: iconic add <file.svg> --name <name> [--set <set>] [--tag <tag>]...");
+    const result = addIcon(values.library, file, { name: values.name, set: values.set, tags: values.tag ?? [] });
+    if (!result.ok) fail(result.errors.join("\n"));
+    console.log(`Added ${values.name}`);
+  } else {
+    fail(`Unknown command: ${command ?? "(none)"}`);
+  }
+} catch (error) {
+  fail((error as Error).message);
 }

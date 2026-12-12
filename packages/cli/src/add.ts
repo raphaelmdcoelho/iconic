@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readManifest, writeManifest } from "./library.ts";
 import { normalizeSvg, validateSvg } from "./svg.ts";
@@ -25,8 +25,14 @@ export function addIcon(libraryDir: string, sourceFile: string, options: AddOpti
   if (!KEBAB_CASE.test(options.name)) errors.unshift(`name "${options.name}" must be kebab-case (lowercase letters, digits, single hyphens)`);
   else if (manifest.icons.some((icon) => icon.name === options.name)) errors.unshift(`an Icon named "${options.name}" already exists`);
   if (errors.length > 0) return { ok: false, errors };
-  writeFileSync(join(libraryDir, "icons", `${options.name}.svg`), normalizeSvg(svg));
-  manifest.icons.push({ name: options.name, ...(options.set && { set: options.set }), tags: options.tags });
-  writeManifest(libraryDir, manifest);
+  const iconFile = join(libraryDir, "icons", `${options.name}.svg`);
+  writeFileSync(iconFile, normalizeSvg(svg));
+  manifest.icons.push({ name: options.name, ...(options.set && { set: options.set }), tags: [...new Set(options.tags)] });
+  try {
+    writeManifest(libraryDir, manifest);
+  } catch (error) {
+    rmSync(iconFile, { force: true }); // no orphan Icon file without a Manifest entry
+    throw error;
+  }
   return { ok: true };
 }
