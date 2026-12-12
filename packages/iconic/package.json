@@ -5,7 +5,7 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc -p . --noEmit false --outDir dist --declaration --allowImportingTsExtensions false",
+    "build": "tsc -p . --noEmit false --outDir dist --declaration --rewriteRelativeImportExtensions",
     "typecheck": "tsc -p . --noEmit"
   }
 }

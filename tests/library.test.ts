@@ -16,5 +16,5 @@ test("a temporary Library can be seeded with Icon SVG files", () => {
 test("the CLI reports a missing --library value instead of crashing", () => {
   const r = runCli("list", "--library");
   expect(r.status).toBe(1);
-  expect(r.stderr).toContain("--library requires a directory");
+  expect(r.stderr).toContain("--library");
 });

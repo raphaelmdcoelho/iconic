@@ -1,19 +1,37 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { addIcon } from "./add.ts";
+import { listIcons } from "./library.ts";
 
-const args = process.argv.slice(2);
-const command = args[0];
-const libraryFlag = args.indexOf("--library");
-const libraryDir = libraryFlag >= 0 ? args[libraryFlag + 1] : process.cwd();
-if (!libraryDir) {
-  console.error("--library requires a directory");
+function fail(message: string): never {
+  console.error(message);
   process.exit(1);
 }
 
+let parsed;
+try {
+  parsed = parseArgs({
+    allowPositionals: true,
+    options: {
+      library: { type: "string", default: process.cwd() },
+      name: { type: "string" },
+      set: { type: "string" },
+      tag: { type: "string", multiple: true },
+    },
+  });
+} catch (error) {
+  fail((error as Error).message);
+}
+
+const { values, positionals } = parsed;
+const [command, file] = positionals;
+
 if (command === "list") {
-  const manifest = JSON.parse(readFileSync(join(libraryDir, "icons.json"), "utf8"));
-  for (const icon of manifest.icons) console.log(icon.name);
+  for (const name of listIcons(values.library)) console.log(name);
+} else if (command === "add") {
+  if (!file || !values.name) fail("Usage: iconic add <file.svg> --name <name> [--set <set>] [--tag <tag>]...");
+  const result = addIcon(values.library, file, { name: values.name, set: values.set, tags: values.tag ?? [] });
+  if (!result.ok) fail(result.errors.join("\n"));
+  console.log(`Added ${values.name}`);
 } else {
-  console.error(`Unknown command: ${command ?? "(none)"}`);
-  process.exit(1);
+  fail(`Unknown command: ${command ?? "(none)"}`);
 }

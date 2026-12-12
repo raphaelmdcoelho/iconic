@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p . --noEmit false --outDir dist --allowImportingTsExtensions false",
+    "build": "tsc -p . --noEmit false --outDir dist --rewriteRelativeImportExtensions",
     "typecheck": "tsc -p . --noEmit"
+  },
+  "dependencies": {
+    "svgo": "^4.1.0"
   }
 }
