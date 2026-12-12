@@ -1,7 +1,6 @@
 import { chmodSync, readdirSync, rmSync } from "node:fs";
 import { expect, test } from "vitest";
 import { createLibrary } from "./helpers/library.ts";
-
 import { ARROW_UP, wrap } from "./helpers/svg.ts";
 
 test("add imports a Source SVG as an Icon with its Manifest entry and keeps no copy of the source", () => {

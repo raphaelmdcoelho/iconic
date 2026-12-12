@@ -12,8 +12,20 @@ export interface Manifest {
   icons: ManifestEntry[];
 }
 
+/** Lowercase letters and digits in hyphen-separated words; the only shape an Icon name may have. */
+export const KEBAB_CASE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 export function readManifest(libraryDir: string): Manifest {
-  return JSON.parse(readFileSync(join(libraryDir, "icons.json"), "utf8"));
+  let data: Manifest;
+  try {
+    data = JSON.parse(readFileSync(join(libraryDir, "icons.json"), "utf8"));
+  } catch (error) {
+    throw new Error(`icons.json cannot be read: ${(error as Error).message}`);
+  }
+  if (!Array.isArray(data?.icons) || data.icons.some((icon) => typeof icon?.name !== "string")) {
+    throw new Error('icons.json must look like {"icons": [{"name": "..."}]}');
+  }
+  return data;
 }
 
 export function writeManifest(libraryDir: string, manifest: Manifest): void {

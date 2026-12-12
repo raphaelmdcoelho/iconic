@@ -1,9 +1,7 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readManifest, writeManifest } from "./library.ts";
+import { KEBAB_CASE, readManifest, writeManifest } from "./library.ts";
 import { normalizeSvg, validateSvg } from "./svg.ts";
-
-const KEBAB_CASE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export interface AddOptions {
   name: string;

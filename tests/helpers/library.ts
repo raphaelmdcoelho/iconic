@@ -42,19 +42,34 @@ export function createLibrary(manifest: Manifest = { icons: [] }, svgs: Record<s
   };
 }
 
+const TSC = join(import.meta.dirname, "../../node_modules/typescript/bin/tsc");
 const PACKAGE_JSON = join(import.meta.dirname, "../../packages/iconic/package.json");
 
 /**
  * Builds the Package from a Library and lays it out as an installed dependency of a temporary
  * Consumer project, so `run` can import it by name exactly as a real Consumer would.
  */
-export function buildPackage(lib: { dir: string }) {
+export function installBuiltPackage(lib: { dir: string }) {
   const consumer = mkdtempSync(join(tmpdir(), "iconic-consumer-"));
   const installed = join(consumer, "node_modules/@raphaelmdcoelho/iconic");
   mkdirSync(installed, { recursive: true });
   copyFileSync(PACKAGE_JSON, join(installed, "package.json"));
+  const distDir = join(installed, "dist");
+  const rebuild = () => runCli("build", "--library", lib.dir, "--out", distDir);
   return {
-    build: runCli("build", "--library", lib.dir, "--out", join(installed, "dist")),
+    distDir,
+    rebuild,
+    build: rebuild(),
+    /** Typechecks a TypeScript file inside the Consumer project, as a TypeScript Consumer would. */
+    typecheck(source: string) {
+      writeFileSync(join(consumer, "check.ts"), source);
+      writeFileSync(
+        join(consumer, "tsconfig.json"),
+        JSON.stringify({ compilerOptions: { module: "NodeNext", moduleResolution: "NodeNext", strict: true, noEmit: true, skipLibCheck: false }, files: ["check.ts"] }),
+      );
+      const r = spawnSync("node", [TSC, "-p", consumer], { encoding: "utf8" });
+      return { status: r.status, output: r.stdout + r.stderr };
+    },
     /** Runs an ES module script inside the Consumer project. */
     run(script: string) {
       const r = spawnSync("node", ["--input-type=module", "-e", script], { cwd: consumer, encoding: "utf8" });
