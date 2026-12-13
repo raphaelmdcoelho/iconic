@@ -10,9 +10,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as icons from "@raphaelmdcoelho/iconic/react";
 
+const warnings = [];
+console.warn = (message) => warnings.push(message);
 const html = (element) => renderToStaticMarkup(element);
+html(createElement(icons.IconStar));
+html(createElement(icons.IconStar));
+html(createElement(icons.IconSparkle));
 console.log("RESULT " + JSON.stringify({
   exports: Object.keys(icons).sort(),
+  warnings,
   plain: html(createElement(icons.IconArrowUp)),
   full: html(createElement(icons.IconArrowUp, { size: 32, className: "big", title: "Up" })),
   home: html(createElement(icons.IconHome)),
@@ -94,4 +100,10 @@ test("the /react subpath ships type declarations for exactly the exported Icons"
 test("a renamed Icon's old name is still exported as a deprecated component", () => {
   expect(out.exports).toContain("IconStar");
   expect(readFileSync(join(pkg.distDir, "react/index.d.ts"), "utf8")).toMatch(/@deprecated[^\n]*IconSparkle[^\n]*\n[^\n]*IconStar/);
+});
+
+test("rendering a deprecated Alias warns once, naming the Icon to use instead; an Icon itself never warns", () => {
+  expect(out.warnings).toHaveLength(1);
+  expect(out.warnings[0]).toContain("IconStar");
+  expect(out.warnings[0]).toContain("IconSparkle");
 });

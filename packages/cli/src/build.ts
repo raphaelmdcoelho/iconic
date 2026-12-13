@@ -4,7 +4,7 @@ import { buildAngular } from "./angular.ts";
 import { deprecation, type LibraryIcon } from "./icon-svg.ts";
 import { buildReact } from "./react.ts";
 import { writeSubpath } from "./subpath.ts";
-import { aliasIsLive } from "./version.ts";
+import { liveAliases } from "./version.ts";
 import { KEBAB_CASE, readManifest } from "./library.ts";
 
 // Names that cannot be a module-scope binding; an Icon with one of these names gets the "icon" prefix.
@@ -26,12 +26,15 @@ export const isTarget = (value: string): value is Target => (TARGETS as readonly
 
 /**
  * Builds the Package's subpaths from a Library into outDir; `only` limits the build to one subpath.
- * Aliases still inside their minor cycle for `packageVersion` are built as deprecated copies of their Icon;
- * without a version every Alias is built.
+ * Aliases still inside their minor cycle at `packageVersion` are built as deprecated copies of their Icon.
  */
 export function buildPackage(libraryDir: string, outDir: string, only?: Target, packageVersion?: string | null): void {
+  const manifest = readManifest(libraryDir);
+  if (!packageVersion && manifest.icons.some((icon) => icon.aliases?.length)) {
+    throw new Error("Cannot tell the Package version, which decides which Aliases are still live: pass --package-version, or build into a folder beside the Package's package.json");
+  }
   const taken = new Map<string, string>();
-  const claim = (name: string) => {
+  const claimExport = (name: string) => {
     // The Manifest is hand-editable, so names are re-checked before they reach a path or generated code.
     if (!KEBAB_CASE.test(name)) throw new Error(`Manifest name ${JSON.stringify(name)} must be kebab-case`);
     const identifier = exportName(name);
@@ -40,18 +43,19 @@ export function buildPackage(libraryDir: string, outDir: string, only?: Target, 
     taken.set(identifier, name);
     return identifier;
   };
-  const icons = readManifest(libraryDir).icons.flatMap(({ name, aliases = [] }) => {
-    const identifier = claim(name);
+  // Every Icon name, then every Alias name (live or not, so a build never depends on the version), must export something unique.
+  const identifiers = manifest.icons.map(({ name }) => claimExport(name));
+  manifest.icons.forEach((icon) => icon.aliases?.forEach((alias) => claimExport(alias.name)));
+  const icons = manifest.icons.flatMap((icon, i) => {
     let svg: string;
     try {
-      svg = readFileSync(join(libraryDir, "icons", `${name}.svg`), "utf8");
+      svg = readFileSync(join(libraryDir, "icons", `${icon.name}.svg`), "utf8");
     } catch {
-      throw new Error(`Icon "${name}" is in the Manifest but icons/${name}.svg is missing`);
+      throw new Error(`Icon "${icon.name}" is in the Manifest but icons/${icon.name}.svg is missing`);
     }
-    const live = aliases.filter(({ since }) => !packageVersion || aliasIsLive(since, packageVersion));
     return [
-      { name, identifier, svg },
-      ...live.map((alias) => ({ name: alias.name, identifier: claim(alias.name), svg, deprecatedFor: name })),
+      { name: icon.name, identifier: identifiers[i], svg },
+      ...liveAliases(icon, packageVersion ?? "0.0.0").map((alias) => ({ name: alias.name, identifier: exportName(alias.name), svg, deprecatedFor: icon.name })),
     ];
   });
   // Angular first: it is the build that can fail on Icon content, and a failure must not leave /svg rewritten.

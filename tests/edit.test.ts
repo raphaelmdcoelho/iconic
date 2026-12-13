@@ -214,3 +214,14 @@ test("rename says so when it cannot tell the Package version, and changes nothin
   expect(lib.manifest()).toEqual(before);
   expect(existsSync(`${lib.dir}/icons/home.svg`)).toBe(true);
 });
+
+test.each(["foo", "1.2", "1.2.3foo", ""])("rename rejects the Package version %j and changes nothing", (version) => {
+  const lib = libraryWithTwoIcons();
+  const before = lib.manifest();
+
+  const r = lib.tryRun("rename", "home", "house", "--package-version", version);
+
+  expect(r.status).toBe(1);
+  expect(r.stderr).toContain("not a version like 1.2.3");
+  expect(lib.manifest()).toEqual(before);
+});

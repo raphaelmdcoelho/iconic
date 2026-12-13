@@ -1,4 +1,5 @@
-import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { createLibrary, installBuiltPackage } from "./helpers/library.ts";
@@ -183,9 +184,10 @@ test.each([
   ["1.9.0", true], // not yet released with the rename
   ["2.0.0", true],
   ["2.0.9", true],
+  ["2.1.0-rc.1", true], // a release candidate of the minor that drops it is not that release yet
   ["2.1.0", false],
   ["3.0.0", false],
-])("an Alias made at 1.4.2 is %s in the build of Package version %s", (version, included) => {
+])("a build of Package version %s includes an Alias made at 1.4.2: %s", (version, included) => {
   const pkg = installBuiltPackage(libraryWithRenamedIcon("1.4.2"), { version });
   const names = pkg.run('import * as svg from "@raphaelmdcoelho/iconic/svg"; console.log(JSON.stringify(Object.keys(svg).sort()));').stdout.trim();
 
@@ -203,4 +205,38 @@ test("an Alias whose export name collides with another Icon fails the build clea
   expect(build.status).toBe(1);
   expect(build.stderr).toContain("a-1");
   expect(build.stderr).toContain("a1");
+});
+
+test("an expired Alias still reserves its export name, so a build does not depend on the Package version", () => {
+  const lib = createLibrary();
+  lib.run("add", lib.source(HOME), "--name", "a-1");
+  lib.run("rename", "a-1", "b");
+  lib.run("add", lib.source(HOME), "--name", "a1");
+
+  const { build } = installBuiltPackage(lib, { version: "9.0.0" });
+
+  expect(build.status).toBe(1);
+  expect(build.stderr).toContain("a-1");
+});
+
+test("a build with Aliases but no way to tell the Package version fails instead of keeping them forever", () => {
+  const lib = libraryWithRenamedIcon("1.0.0");
+  const out = join(mkdtempSync(join(tmpdir(), "iconic-out-")), "dist");
+
+  const without = lib.tryRun("build", "--out", out, "--only", "svg");
+  const given = lib.tryRun("build", "--out", out, "--only", "svg", "--package-version", "2.1.0");
+
+  expect(without.status).toBe(1);
+  expect(without.stderr).toContain("--package-version");
+  expect(given.status).toBe(0);
+  expect(readFileSync(join(out, "svg/index.js"), "utf8")).not.toContain("arrowUp");
+});
+
+test("a Manifest with an Alias in the wrong shape is rejected with a clear message", () => {
+  const lib = createLibrary({ icons: [{ name: "home", tags: [], aliases: ["old-home"] as never }] }, { home: HOME });
+
+  const r = lib.tryRun("list");
+
+  expect(r.status).toBe(1);
+  expect(r.stderr).toContain('"home" has an invalid alias');
 });

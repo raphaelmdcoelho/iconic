@@ -36,6 +36,8 @@ export function nameProblem(manifest: Manifest, name: string, renaming?: Manifes
   return aliasClash(manifest, name, renaming);
 }
 
+const VERSION_LIKE = /^\d+\.\d+\.\d+/;
+
 export function readManifest(libraryDir: string): Manifest {
   let data: Manifest;
   try {
@@ -45,6 +47,10 @@ export function readManifest(libraryDir: string): Manifest {
   }
   if (!Array.isArray(data?.icons) || data.icons.some((icon) => typeof icon?.name !== "string")) {
     throw new Error('icons.json must look like {"icons": [{"name": "..."}]}');
+  }
+  for (const icon of data.icons) {
+    const valid = (icon.aliases ?? []).every((alias) => typeof alias?.name === "string" && typeof alias.since === "string" && VERSION_LIKE.test(alias.since));
+    if (!valid) throw new Error(`icons.json: "${icon.name}" has an invalid alias; aliases look like {"name": "old-name", "since": "1.2.3"}`);
   }
   return data;
 }

@@ -1,5 +1,6 @@
 import { existsSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { parseVersion } from "./version.ts";
 import { aliasClash, type Manifest, type ManifestEntry, nameProblem, readManifest, writeManifest } from "./library.ts";
 
 function findIcon(manifest: Manifest, name: string): ManifestEntry {
@@ -48,6 +49,7 @@ export function assignSet(libraryDir: string, name: string, set: string | undefi
 
 /** Renames an Icon and keeps its old name as an Alias, so Consumers on the old name keep working for now. */
 export function renameIcon(libraryDir: string, name: string, newName: string, packageVersion: string): void {
+  parseVersion(packageVersion);
   const manifest = readManifest(libraryDir);
   const icon = findIcon(manifest, name);
   if (newName === name) throw new Error(`"${name}" already has that name`);

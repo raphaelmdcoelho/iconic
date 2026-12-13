@@ -56,7 +56,7 @@ try {
   } else if (command === "rename") {
     if (!target || rest.length !== 1) fail("Usage: iconic rename <name> <new-name>");
     const version = values["package-version"] ?? readPackageVersion(join(values.library, "packages/iconic/package.json"));
-    if (!version) fail("Cannot tell the Package version: pass --package-version, or run rename in a Library with packages/iconic/package.json");
+    if (version === null) fail("Cannot tell the Package version: pass --package-version, or run rename in a Library with packages/iconic/package.json");
     renameIcon(values.library, target, rest[0], version);
     console.log(`Renamed ${target} to ${rest[0]}; "${target}" is now an Alias`);
   } else if (command === "remove") {
@@ -64,10 +64,10 @@ try {
     removeIcon(values.library, target);
     console.log(`Removed ${target}`);
   } else if (command === "build") {
-    if (!values.out) fail(`Usage: iconic build --out <dir> [--library <dir>] [--only ${TARGETS.join("|")}]`);
+    if (!values.out) fail(`Usage: iconic build --out <dir> [--library <dir>] [--only ${TARGETS.join("|")}] [--package-version <x.y.z>]`);
     if (values.only !== undefined && !isTarget(values.only)) fail(`--only must be one of ${TARGETS.join(", ")}`);
-    // the Package version is the one in the package.json that owns the output folder; without it every Alias is kept
-    buildPackage(values.library, values.out, values.only, readPackageVersion(join(values.out, "..", "package.json")));
+    // the Package version is --package-version, else the one in the package.json that owns the output folder
+    buildPackage(values.library, values.out, values.only, values["package-version"] ?? readPackageVersion(join(values.out, "..", "package.json")));
     console.log(`Built Package into ${values.out}`);
   } else {
     fail(`Unknown command: ${command ?? "(none)"}`);

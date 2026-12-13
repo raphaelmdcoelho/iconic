@@ -4,8 +4,13 @@ import { componentName, deprecation, type LibraryIcon, splitSvg } from "./icon-s
 // Shared by every component in the file; each Icon only contributes its root attributes and inner markup.
 const RUNTIME = `import { createElement } from "react";
 
-function createIcon(root, inner) {
+function createIcon(root, inner, notice) {
+  let warned = false;
   return function Icon({ size = 24, className, title }) {
+    if (notice && !warned) {
+      warned = true;
+      console.warn(notice);
+    }
     return createElement(
       "svg",
       { ...root, width: size, height: size, className, "aria-hidden": title ? undefined : "true", role: title ? "img" : undefined, "aria-label": title },
@@ -48,12 +53,13 @@ export function buildReact(icons: LibraryIcon[], outDir: string): void {
   const components = icons.map(({ name, svg, deprecatedFor }) => {
     const { attributes, inner } = splitSvg(svg);
     const root = Object.fromEntries(attributes.map(([n, v]) => (n === "style" ? ["style", styleObject(v)] : [reactProp(n), v])));
-    return { id: componentName(name), root, inner, notice: deprecation(deprecatedFor, componentName) };
+    const renamedTo = deprecatedFor && componentName(deprecatedFor);
+    return { id: componentName(name), root, inner, notice: deprecation(deprecatedFor, componentName), warning: renamedTo && `${componentName(name)} is deprecated and will be removed; use ${renamedTo}` };
   });
   writeSubpath(outDir, "react", {
     "index.js":
       RUNTIME +
-      components.map(({ id, root, inner }) => `\nexport const ${id} = /*#__PURE__*/ createIcon(${JSON.stringify(root)}, ${JSON.stringify(inner)});\n`).join(""),
+      components.map(({ id, root, inner, notice, warning }) => `\n${notice}export const ${id} = /*#__PURE__*/ createIcon(${JSON.stringify(root)}, ${JSON.stringify(inner)}${warning ? `, ${JSON.stringify(warning)}` : ""});\n`).join(""),
     "index.d.ts": DECLARATIONS + components.map(({ id, notice }) => `${notice}export declare const ${id}: IconComponent;\n`).join(""),
   });
 }
