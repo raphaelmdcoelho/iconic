@@ -17,6 +17,19 @@ export interface Manifest {
 /** Lowercase letters and digits in hyphen-separated words; the only shape an Icon name may have. */
 export const KEBAB_CASE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+/** The message for a name that cannot be used because another Icon already holds it as an Alias, or null. */
+export function aliasClash(manifest: Manifest, name: string, except?: ManifestEntry): string | null {
+  const holder = manifest.icons.find((icon) => icon !== except && icon.aliases?.includes(name));
+  return holder ? `"${name}" is an Alias of "${holder.name}"` : null;
+}
+
+/** Why `name` cannot be given to an Icon (a new one, or `renaming` to it), or null when it is free. */
+export function nameProblem(manifest: Manifest, name: string, renaming?: ManifestEntry): string | null {
+  if (!KEBAB_CASE.test(name)) return `name "${name}" must be kebab-case (lowercase letters, digits, single hyphens)`;
+  if (manifest.icons.some((icon) => icon.name === name)) return `an Icon named "${name}" already exists`;
+  return aliasClash(manifest, name, renaming);
+}
+
 export function readManifest(libraryDir: string): Manifest {
   let data: Manifest;
   try {

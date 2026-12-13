@@ -148,3 +148,44 @@ test("a missing name argument prints usage", () => {
   expect(r.status).toBe(1);
   expect(r.stderr).toContain("Usage: iconic rename <name> <new-name>");
 });
+
+test("tag and untag cope with a hand-edited Manifest entry that has no tags", () => {
+  const lib = createLibrary({ icons: [{ name: "home" }] }, { home: HOME });
+
+  expect(lib.tryRun("untag", "home", "x").stderr).toContain('"home" does not have the tag "x"');
+  lib.run("tag", "home", "building");
+  expect(entry(lib, "home")?.tags).toEqual(["building"]);
+});
+
+test.each([["tag", "home", ""], ["tag", "home", "  "], ["set", "home", ""]])("%s rejects the blank value %j", (...args) => {
+  const lib = libraryWithTwoIcons();
+  const before = lib.manifest();
+  const r = lib.tryRun(...args);
+
+  expect(r.status).toBe(1);
+  expect(r.stderr).toContain("must not be blank");
+  expect(lib.manifest()).toEqual(before);
+});
+
+test("rename refuses to overwrite a file that is not in the Manifest, and reports a missing Icon file", () => {
+  const lib = createLibrary({ icons: [{ name: "home", tags: [] }, { name: "lost", tags: [] }] }, { home: HOME, stray: HOME });
+  const before = lib.manifest();
+
+  const overwrite = lib.tryRun("rename", "home", "stray");
+  const missing = lib.tryRun("rename", "lost", "found");
+
+  expect(overwrite.status).toBe(1);
+  expect(overwrite.stderr).toContain("icons/stray.svg already exists");
+  expect(missing.status).toBe(1);
+  expect(missing.stderr).toContain("icons/lost.svg is missing");
+  expect(lib.manifest()).toEqual(before);
+});
+
+test("tag, untag, set and unset confirm what they did", () => {
+  const lib = libraryWithTwoIcons();
+
+  expect(lib.run("tag", "home", "a")).toContain("home");
+  expect(lib.run("untag", "home", "a")).toContain("home");
+  expect(lib.run("set", "home", "s")).toContain("home");
+  expect(lib.run("unset", "home")).toContain("home");
+});
