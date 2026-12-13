@@ -6,6 +6,8 @@ export interface ManifestEntry {
   set?: string;
   tags: string[];
   multicolor?: boolean;
+  /** Former names, kept so Consumers using them keep working for a while. */
+  aliases?: string[];
 }
 
 export interface Manifest {

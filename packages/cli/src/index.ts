@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { addIcon } from "./add.ts";
+import { addTags, removeIcon, removeTags, renameIcon, setSet } from "./edit.ts";
 import { buildPackage, isTarget, TARGETS } from "./build.ts";
 import { listIcons } from "./library.ts";
 
@@ -27,7 +28,7 @@ try {
 }
 
 const { values, positionals } = parsed;
-const [command, file] = positionals;
+const [command, file, ...rest] = positionals;
 
 try {
   if (command === "list") {
@@ -37,6 +38,23 @@ try {
     const result = addIcon(values.library, file, { name: values.name, set: values.set, tags: values.tag ?? [], multicolor: values.multicolor });
     if (!result.ok) fail(result.errors.join("\n"));
     console.log(`Added ${values.name}`);
+  } else if (command === "tag" || command === "untag") {
+    if (!file || rest.length === 0) fail(`Usage: iconic ${command} <name> <tag>...`);
+    (command === "tag" ? addTags : removeTags)(values.library, file, rest);
+  } else if (command === "set") {
+    if (!file || rest.length !== 1) fail("Usage: iconic set <name> <set>");
+    setSet(values.library, file, rest[0]);
+  } else if (command === "unset") {
+    if (!file || rest.length > 0) fail("Usage: iconic unset <name>");
+    setSet(values.library, file, undefined);
+  } else if (command === "rename") {
+    if (!file || rest.length !== 1) fail("Usage: iconic rename <name> <new-name>");
+    renameIcon(values.library, file, rest[0]);
+    console.log(`Renamed ${file} to ${rest[0]}; "${file}" is now an Alias`);
+  } else if (command === "remove") {
+    if (!file || rest.length > 0) fail("Usage: iconic remove <name>");
+    removeIcon(values.library, file);
+    console.log(`Removed ${file}`);
   } else if (command === "build") {
     if (!values.out) fail(`Usage: iconic build --out <dir> [--library <dir>] [--only ${TARGETS.join("|")}]`);
     if (values.only !== undefined && !isTarget(values.only)) fail(`--only must be one of ${TARGETS.join(", ")}`);

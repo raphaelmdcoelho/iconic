@@ -1,5 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { aliasClash } from "./edit.ts";
 import { KEBAB_CASE, readManifest, writeManifest } from "./library.ts";
 import { normalizeSvg, validateSvg } from "./svg.ts";
 
@@ -23,6 +24,8 @@ export function addIcon(libraryDir: string, sourceFile: string, options: AddOpti
   const errors = validateSvg(svg);
   if (!KEBAB_CASE.test(options.name)) errors.unshift(`name "${options.name}" must be kebab-case (lowercase letters, digits, single hyphens)`);
   else if (manifest.icons.some((icon) => icon.name === options.name)) errors.unshift(`an Icon named "${options.name}" already exists`);
+  const clash = aliasClash(manifest, options.name);
+  if (clash && KEBAB_CASE.test(options.name)) errors.unshift(clash);
   if (errors.length > 0) return { ok: false, errors };
   const iconFile = join(libraryDir, "icons", `${options.name}.svg`);
   writeFileSync(iconFile, normalizeSvg(svg, { multicolor: options.multicolor }));
