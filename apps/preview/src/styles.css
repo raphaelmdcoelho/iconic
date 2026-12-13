@@ -1,8 +1,8 @@
 :root { font-family: system-ui, sans-serif; }
 body { margin: 0; }
 .app { min-height: 100vh; padding: 1.5rem; box-sizing: border-box; background: var(--bg); color: var(--fg); --line: color-mix(in srgb, currentColor 18%, transparent); }
-.app[data-theme="light"] { --bg: #ffffff; --fg: #111827; --tile: #f3f4f6; }
-.app[data-theme="dark"] { --bg: #0f172a; --fg: #e5e7eb; --tile: #1e293b; }
+.app[data-theme="light"] { --bg: #ffffff; --fg: #111827; --tile: #f3f4f6; --muted: #4b5563; }
+.app[data-theme="dark"] { --bg: #0f172a; --fg: #e5e7eb; --tile: #1e293b; --muted: #cbd5e1; }
 header { display: flex; justify-content: space-between; align-items: center; }
 h1 { margin: 0; font-size: 1.5rem; }
 .controls, .tags { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin: 1rem 0; }
@@ -15,8 +15,8 @@ button[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 .glyph { display: inline-flex; }
 .glyph svg { width: 100%; height: 100%; }
 .name { font-size: 0.85rem; word-break: break-all; }
-.set { font-size: 0.7rem; opacity: 0.6; }
-.empty { opacity: 0.7; }
+.note { font-size: 0.75rem; color: var(--muted); }
+.empty { color: var(--muted); }
 .samples { margin-top: 2rem; display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: center; }
 .samples h2 { flex-basis: 100%; font-size: 1rem; margin: 0; }
 .sample-button { display: inline-flex; align-items: center; gap: 0.5rem; }

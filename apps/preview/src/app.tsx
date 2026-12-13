@@ -22,6 +22,13 @@ export interface Controls {
 const DEFAULTS: Controls = { query: "", set: "", tag: "", size: 32, color: "#1f2937", theme: "light" };
 
 /** The Icons that match a search (name, Tag or Alias, any letter case) and the Set and Tag filters. */
+/** The Alias a search matched when the search matched no current name or Tag, so a tile can explain itself. */
+export function matchedAlias(icon: PreviewIcon, query: string): string | undefined {
+  const needle = query.trim().toLowerCase();
+  if (!needle || [icon.name, ...icon.tags].some((text) => text.toLowerCase().includes(needle))) return undefined;
+  return icon.aliases.find((alias) => alias.toLowerCase().includes(needle));
+}
+
 export function filterIcons(icons: PreviewIcon[], { query, set, tag }: Pick<Controls, "query" | "set" | "tag">): PreviewIcon[] {
   const needle = query.trim().toLowerCase();
   return icons.filter(
@@ -38,6 +45,7 @@ function Glyph({ icon, size, color }: { icon: PreviewIcon; size: number; color: 
   return (
     <span
       className="glyph"
+      aria-hidden="true"
       data-multicolor={icon.multicolor ? "true" : undefined}
       style={{ width: `${size}px`, height: `${size}px`, color }}
       // the Library's own SVG, validated when it was imported and never built from user input
@@ -53,14 +61,15 @@ export function App({ icons, initial = {} }: { icons: PreviewIcon[]; initial?: P
   const visible = filterIcons(icons, controls);
   const sets = unique(icons.map((icon) => icon.set));
   const tags = unique(icons.flatMap((icon) => icon.tags));
-  const sample = visible[0] ?? icons[0];
+  // the samples show the Library in use, so they stay put while a filter narrows the grid
+  const featured = icons[0];
 
   return (
     <div className="app" data-theme={theme}>
       <header>
         <h1>Iconic</h1>
-        <button type="button" aria-label="Toggle theme" onClick={() => change({ theme: theme === "light" ? "dark" : "light" })}>
-          {theme === "light" ? "Dark" : "Light"}
+        <button type="button" data-theme-toggle aria-pressed={theme === "dark"} onClick={() => change({ theme: theme === "light" ? "dark" : "light" })}>
+          Dark theme
         </button>
       </header>
 
@@ -78,16 +87,16 @@ export function App({ icons, initial = {} }: { icons: PreviewIcon[]; initial?: P
             </select>
             <label>
               Size
-              <input type="range" aria-label="Size" min={16} max={96} value={size} onChange={(e) => change({ size: Number(e.target.value) })} />
+              <input type="range" min={16} max={96} value={size} onChange={(e) => change({ size: Number(e.target.value) })} />
               {size}px
             </label>
             <label>
               Color
-              <input type="color" aria-label="Color" value={color} onChange={(e) => change({ color: e.target.value })} />
+              <input type="color" value={color} onChange={(e) => change({ color: e.target.value })} />
             </label>
           </div>
 
-          <div className="tags">
+          <div className="tags" role="group" aria-label="Filter by tag">
             {tags.map((name) => (
               <button key={name} type="button" data-tag={name} aria-pressed={tag === name} onClick={() => change({ tag: tag === name ? "" : name })}>
                 {name}
@@ -100,26 +109,28 @@ export function App({ icons, initial = {} }: { icons: PreviewIcon[]; initial?: P
           ) : (
             <ul className="grid">
               {visible.map((icon) => (
-                <li key={icon.name} data-icon={icon.name}>
+                <li key={icon.name} id={icon.name} data-icon={icon.name}>
                   <Glyph icon={icon} size={size} color={color} />
                   <span className="name">{icon.name}</span>
-                  {icon.set && <span className="set">{icon.set}</span>}
+                  {icon.set && <span className="note">{icon.set}</span>}
+                  {icon.multicolor && <span className="note">own colors</span>}
+                  {matchedAlias(icon, query) && <span className="note">{`was ${matchedAlias(icon, query)}`}</span>}
                 </li>
               ))}
             </ul>
           )}
 
-          {sample && (
-            <section aria-label="In context" className="samples">
+          {featured && (
+            <section aria-label="In context" className="samples" style={{ color }}>
               <h2>In context</h2>
               <button type="button" className="sample-button" data-sample="button">
-                <Glyph icon={sample} size={16} color="currentColor" />
-                {sample.name}
+                <Glyph icon={featured} size={size} color="currentColor" />
+                {featured.name}
               </button>
-              <nav data-sample="nav">
-                {visible.slice(0, 4).map((icon) => (
+              <nav data-sample="nav" aria-label="Sample navigation">
+                {icons.slice(0, 4).map((icon) => (
                   <a key={icon.name} href={`#${icon.name}`}>
-                    <Glyph icon={icon} size={20} color="currentColor" />
+                    <Glyph icon={icon} size={size} color="currentColor" />
                     {icon.name}
                   </a>
                 ))}

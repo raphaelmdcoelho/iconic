@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
+import { JSDOM } from "jsdom";
 import { describe, expect, test } from "vitest";
 import { App, type PreviewIcon } from "../apps/preview/src/app.tsx";
 import { createLibrary } from "./helpers/library.ts";
@@ -49,6 +50,26 @@ describe("the built site", () => {
     expect(empty.status, empty.stderr).toBe(0);
     expect(empty.html()).toContain("No icons yet");
   });
+
+  test("an Icon whose drawing contains a placeholder-looking comment cannot break the embedded data", () => {
+    const tricky = createLibrary({ icons: [{ name: "x", tags: [] }] }, { x: '<svg viewBox="0 0 24 24"><!--library--><path d="M0 0"/></svg>' });
+    const built = buildSite(tricky.dir);
+    expect(built.status, built.stderr).toBe(0);
+    const data = built.html().match(/<script id="iconic-library" type="application\/json">([^]*?)<\/script>/)?.[1];
+    expect(JSON.parse(data!)).toHaveLength(1);
+    expect(built.html()).not.toContain("<!--app-->");
+  });
+
+  test.each([["the Library itself", (dir: string) => dir], ["a folder that contains the Library", (dir: string) => join(dir, "..")]])(
+    "refuses to build into %s, which would wipe it",
+    (_, outFor) => {
+      const keep = createLibrary();
+      const r = spawnSync("node", [BUILD, "--library", keep.dir, "--out", outFor(keep.dir)], { encoding: "utf8" });
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain("refusing to build");
+      expect(existsSync(join(keep.dir, "icons.json"))).toBe(true);
+    },
+  );
 
   test("an unreadable Manifest fails the build in one line and writes no site", () => {
     const bad = createLibrary();
@@ -120,7 +141,84 @@ describe("the Preview app", () => {
     expect(html).toMatch(/data-sample="nav"[^]*?<svg/);
   });
 
+  test("every in-page link of the nav sample leads to an element", () => {
+    const html = render();
+    const targets = [...html.matchAll(/<a[^>]*href="#([^"]+)"/g)].map((match) => match[1]);
+    expect(targets.length).toBeGreaterThan(0);
+    for (const id of targets) expect(html).toContain(`id="${id}"`);
+  });
+
+  test("controls and decorative Icons are accessible", () => {
+    const html = render({ theme: "dark" });
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>[^<]*[Dd]ark/);
+    expect(html).toMatch(/<nav[^>]*aria-label="[^"]+"/);
+    expect(html).toMatch(/role="group"[^>]*aria-label="[^"]+"/);
+    expect(html).not.toMatch(/<span class="glyph"(?![^>]*aria-hidden="true")/);
+  });
+
+  test("size and color reach the in-context samples, which stay when a search matches nothing", () => {
+    const html = render({ size: 48, color: "#ff0000", query: "zzz" });
+    const samples = html.slice(html.indexOf('aria-label="In context"'));
+    expect(samples).toContain("width:48px;height:48px");
+    expect(samples).toContain("color:#ff0000");
+    expect(samples).toMatch(/data-sample="nav"[^]*?<svg/);
+  });
+
+  test("a tile found through an Alias says which old name matched, and a multicolor tile says it keeps its colors", () => {
+    const tile = (html: string, name: string) => html.match(new RegExp(`<li[^>]*data-icon="${name}"[^]*?</li>`))?.[0] ?? "";
+    expect(tile(render({ query: "home" }), "house")).toContain("was home");
+    expect(tile(render({ query: "house" }), "house")).not.toContain("was ");
+    expect(tile(render(), "logo")).toContain("own colors");
+    expect(tile(render(), "house")).not.toContain("own colors");
+  });
+
   test("is read-only: nothing uploads or edits an Icon", () => {
     expect(render()).not.toMatch(/type="file"|contenteditable|<textarea/);
+  });
+});
+
+describe("the built site in a browser-like page", () => {
+  // jsdom cannot run <script type="module">, so the single built bundle is evaluated as a classic script.
+  async function openSite() {
+    const lib = libraryWithIcons();
+    const site = buildSite(lib.dir);
+    expect(site.status, site.stderr).toBe(0);
+    const html = site.html();
+    const bundle = readFileSync(join(site.out, html.match(/src="\.\/(assets\/[^"]+\.js)"/)![1]), "utf8");
+    const dom = new JSDOM(html.replace(/<script[^>]*type="module"[^>]*><\/script>/, ""), { runScripts: "outside-only" });
+    dom.window.eval(bundle);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return dom.window;
+  }
+  const names = (window: Awaited<ReturnType<typeof openSite>>) => [...window.document.querySelectorAll("li[data-icon]")].map((li) => li.getAttribute("data-icon"));
+  const type = (window: Awaited<ReturnType<typeof openSite>>, input: HTMLInputElement, value: string) => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new window.Event("input", { bubbles: true }));
+    return new Promise((resolve) => setTimeout(resolve, 50));
+  };
+
+  test("typing in the search box, picking a Tag and toggling the theme work on the hydrated page", async () => {
+    const window = await openSite();
+    const { document } = window;
+    expect(names(window)).toEqual(["arrow-up", "house", "logo"]);
+
+    await type(window, document.querySelector('input[type="search"]')!, "arrow");
+    expect(names(window)).toEqual(["arrow-up"]);
+
+    await type(window, document.querySelector('input[type="search"]')!, "");
+    (document.querySelector('[data-tag="building"]') as HTMLElement).click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(names(window)).toEqual(["house"]);
+
+    expect(document.querySelector(".app")!.getAttribute("data-theme")).toBe("light");
+    (document.querySelector("button[aria-pressed][data-theme-toggle]") as HTMLElement).click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.querySelector(".app")!.getAttribute("data-theme")).toBe("dark");
+  });
+
+  test("moving the size slider resizes every Icon", async () => {
+    const window = await openSite();
+    await type(window, window.document.querySelector('input[type="range"]')!, "64");
+    expect(window.document.querySelector(".grid .glyph")!.getAttribute("style")).toContain("width: 64px");
   });
 });
