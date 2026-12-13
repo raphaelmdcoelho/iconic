@@ -47,7 +47,7 @@ export function assignSet(libraryDir: string, name: string, set: string | undefi
 }
 
 /** Renames an Icon and keeps its old name as an Alias, so Consumers on the old name keep working for now. */
-export function renameIcon(libraryDir: string, name: string, newName: string): void {
+export function renameIcon(libraryDir: string, name: string, newName: string, packageVersion: string): void {
   const manifest = readManifest(libraryDir);
   const icon = findIcon(manifest, name);
   if (newName === name) throw new Error(`"${name}" already has that name`);
@@ -60,7 +60,7 @@ export function renameIcon(libraryDir: string, name: string, newName: string): v
 
   icon.name = newName;
   // taking back one of its own old names is not an Alias of itself
-  icon.aliases = [...(icon.aliases ?? []).filter((alias) => alias !== newName), name];
+  icon.aliases = [...(icon.aliases ?? []).filter((alias) => alias.name !== newName), { name, since: packageVersion }];
   renameSync(from, to);
   try {
     writeManifest(libraryDir, manifest);

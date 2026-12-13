@@ -161,3 +161,46 @@ test("the /svg subpath ships type declarations for exactly the exported Icons", 
   expect(wrong.status).not.toBe(0);
   expect(wrong.output).toContain("nope");
 });
+
+// A renamed Icon's old name keeps working, with a deprecation notice, until the first minor release after the rename ships.
+function libraryWithRenamedIcon(renamedAt: string) {
+  const lib = createLibrary({ icons: [] }, {}, renamedAt);
+  lib.run("add", lib.source(ARROW_UP), "--name", "arrow-up");
+  lib.run("rename", "arrow-up", "arrow-top");
+  return lib;
+}
+
+test("the /svg subpath exports an Alias next to its Icon and marks it deprecated", () => {
+  const pkg = installBuiltPackage(libraryWithRenamedIcon("1.4.2"), { version: "2.0.0" });
+  expect(pkg.build.status).toBe(0);
+
+  const r = pkg.run('import { arrowUp, arrowTop } from "@raphaelmdcoelho/iconic/svg"; console.log(arrowUp === arrowTop);');
+  expect(r.stdout.trim()).toBe("true");
+  expect(readFileSync(join(pkg.distDir, "svg/index.d.ts"), "utf8")).toMatch(/@deprecated[^\n]*arrowTop[^\n]*\n[^\n]*arrowUp/);
+});
+
+test.each([
+  ["1.9.0", true], // not yet released with the rename
+  ["2.0.0", true],
+  ["2.0.9", true],
+  ["2.1.0", false],
+  ["3.0.0", false],
+])("an Alias made at 1.4.2 is %s in the build of Package version %s", (version, included) => {
+  const pkg = installBuiltPackage(libraryWithRenamedIcon("1.4.2"), { version });
+  const names = pkg.run('import * as svg from "@raphaelmdcoelho/iconic/svg"; console.log(JSON.stringify(Object.keys(svg).sort()));').stdout.trim();
+
+  expect(JSON.parse(names)).toEqual(included ? ["arrowTop", "arrowUp"] : ["arrowTop"]);
+});
+
+test("an Alias whose export name collides with another Icon fails the build clearly", () => {
+  const lib = createLibrary();
+  lib.run("add", lib.source(HOME), "--name", "a-1");
+  lib.run("rename", "a-1", "b");
+  lib.run("add", lib.source(HOME), "--name", "a1");
+
+  const { build } = installBuiltPackage(lib, { version: "1.0.0" });
+
+  expect(build.status).toBe(1);
+  expect(build.stderr).toContain("a-1");
+  expect(build.stderr).toContain("a1");
+});

@@ -3,6 +3,8 @@ import { addIcon } from "./add.ts";
 import { addTags, assignSet, removeIcon, removeTags, renameIcon } from "./edit.ts";
 import { buildPackage, isTarget, TARGETS } from "./build.ts";
 import { listIcons } from "./library.ts";
+import { readPackageVersion } from "./version.ts";
+import { join } from "node:path";
 
 function fail(message: string): never {
   console.error(message);
@@ -20,6 +22,7 @@ try {
       multicolor: { type: "boolean" },
       out: { type: "string" },
       only: { type: "string" },
+      "package-version": { type: "string" },
       tag: { type: "string", multiple: true },
     },
   });
@@ -52,7 +55,9 @@ try {
     console.log(`Took ${target} out of its set`);
   } else if (command === "rename") {
     if (!target || rest.length !== 1) fail("Usage: iconic rename <name> <new-name>");
-    renameIcon(values.library, target, rest[0]);
+    const version = values["package-version"] ?? readPackageVersion(join(values.library, "packages/iconic/package.json"));
+    if (!version) fail("Cannot tell the Package version: pass --package-version, or run rename in a Library with packages/iconic/package.json");
+    renameIcon(values.library, target, rest[0], version);
     console.log(`Renamed ${target} to ${rest[0]}; "${target}" is now an Alias`);
   } else if (command === "remove") {
     if (!target || rest.length > 0) fail("Usage: iconic remove <name>");
@@ -61,7 +66,8 @@ try {
   } else if (command === "build") {
     if (!values.out) fail(`Usage: iconic build --out <dir> [--library <dir>] [--only ${TARGETS.join("|")}]`);
     if (values.only !== undefined && !isTarget(values.only)) fail(`--only must be one of ${TARGETS.join(", ")}`);
-    buildPackage(values.library, values.out, values.only);
+    // the Package version is the one in the package.json that owns the output folder; without it every Alias is kept
+    buildPackage(values.library, values.out, values.only, readPackageVersion(join(values.out, "..", "package.json")));
     console.log(`Built Package into ${values.out}`);
   } else {
     fail(`Unknown command: ${command ?? "(none)"}`);

@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, readdirSync } from "node:fs";
+import { chmodSync, existsSync, readdirSync, rmSync } from "node:fs";
 import { expect, test } from "vitest";
 import { createLibrary } from "./helpers/library.ts";
 import { ARROW_UP, HOME } from "./helpers/svg.ts";
@@ -62,7 +62,7 @@ test("rename moves the Icon file, keeps its Tags and Set, and records an Alias f
 
   expect(existsSync(`${lib.dir}/icons/arrow-up.svg`)).toBe(false);
   expect(lib.icon("arrow-top")).toBe(before);
-  expect(entry(lib, "arrow-top")).toEqual({ name: "arrow-top", set: "arrows", tags: ["nav"], aliases: ["arrow-up"] });
+  expect(entry(lib, "arrow-top")).toEqual({ name: "arrow-top", set: "arrows", tags: ["nav"], aliases: [{ name: "arrow-up", since: "1.0.0" }] });
   expect(entry(lib, "arrow-up")).toBeUndefined();
 });
 
@@ -71,10 +71,10 @@ test("renaming twice keeps every old name as an Alias, and renaming back drops t
 
   lib.run("rename", "arrow-up", "arrow-top");
   lib.run("rename", "arrow-top", "arrow-north");
-  expect(entry(lib, "arrow-north")?.aliases).toEqual(["arrow-up", "arrow-top"]);
+  expect(entry(lib, "arrow-north")?.aliases?.map((alias) => alias.name)).toEqual(["arrow-up", "arrow-top"]);
 
   lib.run("rename", "arrow-north", "arrow-up");
-  expect(entry(lib, "arrow-up")?.aliases).toEqual(["arrow-top", "arrow-north"]);
+  expect(entry(lib, "arrow-up")?.aliases?.map((alias) => alias.name)).toEqual(["arrow-top", "arrow-north"]);
 });
 
 test.each([
@@ -188,4 +188,29 @@ test("tag, untag, set and unset confirm what they did", () => {
   expect(lib.run("untag", "home", "a")).toContain("home");
   expect(lib.run("set", "home", "s")).toContain("home");
   expect(lib.run("unset", "home")).toContain("home");
+});
+
+test("rename records the Package version it was made at, from --package-version or the Library's own Package", () => {
+  const lib = createLibrary({ icons: [] }, {}, "2.3.1");
+  lib.run("add", lib.source(HOME), "--name", "home");
+  lib.run("add", lib.source(ARROW_UP), "--name", "arrow-up");
+
+  lib.run("rename", "home", "house");
+  lib.run("rename", "arrow-up", "arrow-top", "--package-version", "5.0.0");
+
+  expect(entry(lib, "house")?.aliases).toEqual([{ name: "home", since: "2.3.1" }]);
+  expect(entry(lib, "arrow-top")?.aliases).toEqual([{ name: "arrow-up", since: "5.0.0" }]);
+});
+
+test("rename says so when it cannot tell the Package version, and changes nothing", () => {
+  const lib = libraryWithTwoIcons();
+  rmSync(`${lib.dir}/packages`, { recursive: true });
+  const before = lib.manifest();
+
+  const r = lib.tryRun("rename", "home", "house");
+
+  expect(r.status).toBe(1);
+  expect(r.stderr).toContain("--package-version");
+  expect(lib.manifest()).toEqual(before);
+  expect(existsSync(`${lib.dir}/icons/home.svg`)).toBe(true);
 });

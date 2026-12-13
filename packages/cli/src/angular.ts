@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { componentName, type LibraryIcon, splitSvg } from "./icon-svg.ts";
+import { componentName, deprecation, type LibraryIcon, splitSvg } from "./icon-svg.ts";
 
 const PACKAGE_ROOT = join(import.meta.dirname, "..");
 
@@ -13,7 +13,7 @@ const escapeInner = (inner: string) =>
     raw ? match : `&#${match.charCodeAt(0)};`,
   );
 
-function componentSource({ name, svg }: LibraryIcon): string {
+function componentSource({ name, svg, deprecatedFor }: LibraryIcon): string {
   const { attributes, inner } = splitSvg(svg);
   const rootAttributes = attributes.map(([n, v]) => `${n}="${v}"`).join(" ");
   const template =
@@ -22,7 +22,7 @@ function componentSource({ name, svg }: LibraryIcon): string {
     `@if (title) {<title>{{ title }}</title>}<g ngNonBindable>${escapeInner(inner)}</g></svg>`;
   return `import { Component, Input } from "@angular/core";
 
-@Component({
+${deprecation(deprecatedFor, componentName)}@Component({
   selector: ${JSON.stringify(`iconic-${name}`)},
   standalone: true,
   template: ${JSON.stringify(template)},

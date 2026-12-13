@@ -1,6 +1,8 @@
 export interface LibraryIcon {
   name: string;
   svg: string;
+  /** Set on an Alias: the name of the Icon it was renamed to. Its exports carry a deprecation notice. */
+  deprecatedFor?: string;
 }
 
 export interface SvgParts {
@@ -29,4 +31,9 @@ export function splitSvg(svg: string): SvgParts {
 /** "arrow-up" -> "IconArrowUp"; always prefixed, so digits and reserved words need no special case. */
 export function componentName(iconName: string): string {
   return "Icon" + iconName.split("-").map((word) => word[0].toUpperCase() + word.slice(1)).join("");
+}
+
+/** The JSDoc line that marks an Alias's export deprecated, or "" for an Icon; `identify` names the new Icon as the Consumer sees it. */
+export function deprecation(deprecatedFor: string | undefined, identify: (iconName: string) => string): string {
+  return deprecatedFor ? `/** @deprecated Renamed to ${identify(deprecatedFor)} */\n` : "";
 }

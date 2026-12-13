@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createLibrary, installBuiltPackage } from "./helpers/library.ts";
 import { ARROW_UP, HOME } from "./helpers/svg.ts";
@@ -13,12 +15,13 @@ import * as icons from "@raphaelmdcoelho/iconic/angular";
 const App = Component({
   selector: "app-root",
   standalone: true,
-  imports: [icons.IconArrowUp, icons.IconHome, icons.IconTricky, icons.IconRaw],
+  imports: [icons.IconArrowUp, icons.IconHome, icons.IconTricky, icons.IconRaw, icons.IconStar],
   template: '<iconic-arrow-up id="plain"></iconic-arrow-up>' +
     '<iconic-arrow-up id="full" [size]="32" className="big" title="Up"></iconic-arrow-up>' +
     '<iconic-home id="home"></iconic-home>' +
     '<iconic-tricky id="tricky"></iconic-tricky>' +
-    '<iconic-raw id="raw"></iconic-raw>',
+    '<iconic-raw id="raw"></iconic-raw>' +
+    '<iconic-star id="old"></iconic-star>',
 })(class App {});
 
 const html = await renderApplication((context) => bootstrapApplication(App, {}, context), { document: "<app-root></app-root>" });
@@ -41,7 +44,9 @@ beforeAll(() => {
   lib.run("add", lib.source(ARROW_UP), "--name", "arrow-up");
   lib.run("add", lib.source(HOME), "--name", "home");
   lib.run("add", lib.source(TRICKY, "tricky.svg"), "--name", "tricky", "--multicolor");
-  pkg = installBuiltPackage(lib, { only: "angular", inRepo: true });
+  lib.run("add", lib.source(HOME, "star.svg"), "--name", "star");
+  lib.run("rename", "star", "sparkle");
+  pkg = installBuiltPackage(lib, { only: "angular", inRepo: true, version: "1.0.0" });
   if (pkg.build.status !== 0) throw new Error(`build failed: ${pkg.build.stderr}`);
   const r = pkg.run(APP);
   if (r.status !== 0) throw new Error(`render failed: ${r.stderr}`);
@@ -53,7 +58,7 @@ afterAll(() => pkg?.cleanup());
 const host = (id: string, tag: string) => rendered.html.match(new RegExp(`<${tag}[^>]*id="${id}"[^>]*>(.*?)</${tag}>`, "s"))?.[0] ?? "";
 
 test("each Icon is its own standalone component export of the built Package", () => {
-  expect(rendered.exports).toEqual(["IconArrowUp", "IconHome", "IconRaw", "IconTricky"]);
+  expect(rendered.exports).toEqual(["IconArrowUp", "IconHome", "IconRaw", "IconSparkle", "IconStar", "IconTricky"]);
   expect(host("home", "iconic-home")).toContain("<svg");
   expect(host("home", "iconic-home")).toContain("<path");
 });
@@ -94,4 +99,10 @@ test("Icon content is never read as Angular template syntax, and the component o
 test("a <style> block in an Icon reaches the page as written", () => {
   const raw = host("raw", "iconic-raw");
   expect(raw).toContain("<style>.b{fill:#123456}@media print{.b{fill:red}}</style>");
+});
+
+test("a renamed Icon's old name still renders as a deprecated component", () => {
+  expect(host("old", "iconic-star")).toContain("<path");
+  const types = readFileSync(join(pkg.distDir, "angular/types/iconic-angular.d.ts"), "utf8");
+  expect(types).toMatch(/@deprecated[^\n]*IconSparkle[\s\S]{0,200}class IconStar/);
 });

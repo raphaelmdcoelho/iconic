@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,7 +8,7 @@ import type { Target } from "../../packages/cli/src/build.ts";
 const CLI = join(import.meta.dirname, "../../packages/cli/src/index.ts");
 
 export interface Manifest {
-  icons: { name: string; set?: string; tags?: string[]; multicolor?: boolean; aliases?: string[] }[];
+  icons: { name: string; set?: string; tags?: string[]; multicolor?: boolean; aliases?: { name: string; since: string }[] }[];
 }
 
 /** Runs the real CLI exactly as given, without touching the exit status. */
@@ -18,11 +18,14 @@ export function runCli(...args: string[]) {
 }
 
 /** Creates a temporary Library (SVG files + Manifest) and runs the real CLI against it. */
-export function createLibrary(manifest: Manifest = { icons: [] }, svgs: Record<string, string> = {}) {
+export function createLibrary(manifest: Manifest = { icons: [] }, svgs: Record<string, string> = {}, packageVersion = "1.0.0") {
   const dir = mkdtempSync(join(tmpdir(), "iconic-"));
   mkdirSync(join(dir, "icons"));
   writeFileSync(join(dir, "icons.json"), JSON.stringify(manifest));
   for (const [name, svg] of Object.entries(svgs)) writeFileSync(join(dir, "icons", `${name}.svg`), svg);
+  // like the real repo, the Library records the Package's version in packages/iconic/package.json
+  mkdirSync(join(dir, "packages/iconic"), { recursive: true });
+  writeFileSync(join(dir, "packages/iconic/package.json"), JSON.stringify({ version: packageVersion }));
   const sourceDir = mkdtempSync(join(tmpdir(), "iconic-source-"));
   return {
     dir,
@@ -51,14 +54,15 @@ const PACKAGE_JSON = join(import.meta.dirname, "../../packages/iconic/package.js
  * Builds the Package from a Library and lays it out as an installed dependency of a temporary
  * Consumer project, so `run` can import it by name exactly as a real Consumer would.
  */
-export function installBuiltPackage(lib: { dir: string }, options: { only?: Target; inRepo?: boolean } = {}) {
+export function installBuiltPackage(lib: { dir: string }, options: { only?: Target; inRepo?: boolean; version?: string } = {}) {
   // A Consumer inside the repo resolves @angular/* from the repo's node_modules, like an app with Angular installed.
   const parent = options.inRepo ? join(import.meta.dirname, "../../.tmp-consumers") : tmpdir();
   mkdirSync(parent, { recursive: true });
   const consumer = mkdtempSync(join(parent, "iconic-consumer-"));
   const installed = join(consumer, "node_modules/@raphaelmdcoelho/iconic");
   mkdirSync(installed, { recursive: true });
-  copyFileSync(PACKAGE_JSON, join(installed, "package.json"));
+  const manifest = JSON.parse(readFileSync(PACKAGE_JSON, "utf8"));
+  writeFileSync(join(installed, "package.json"), JSON.stringify({ ...manifest, version: options.version ?? manifest.version }));
   const distDir = join(installed, "dist");
   const rebuild = () => runCli("build", "--library", lib.dir, "--out", distDir, "--only", options.only ?? "svg");
   return {

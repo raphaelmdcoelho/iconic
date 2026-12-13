@@ -8,7 +8,7 @@ test("add imports a Source SVG as an Icon with its Manifest entry and keeps no c
   lib.run("add", lib.source(ARROW_UP), "--name", "arrow-up", "--set", "outline", "--tag", "nav", "--tag", "direction");
 
   expect(lib.manifest()).toEqual({ icons: [{ name: "arrow-up", set: "outline", tags: ["nav", "direction"] }] });
-  expect(readdirSync(lib.dir).sort()).toEqual(["icons", "icons.json"]);
+  expect(readdirSync(lib.dir).sort()).toEqual(["icons", "icons.json", "packages"]);
   expect(readdirSync(`${lib.dir}/icons`)).toEqual(["arrow-up.svg"]);
 });
 

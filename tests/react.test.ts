@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { createLibrary, installBuiltPackage } from "./helpers/library.ts";
 import { ARROW_UP, HOME, wrap } from "./helpers/svg.ts";
@@ -29,7 +31,9 @@ beforeAll(() => {
   lib.run("add", lib.source(HOME), "--name", "home");
   lib.run("add", lib.source(wrap('<path d="M0 0h12v12H0z" fill="#00ff00" stroke-width="2"/>'), "logo.svg"), "--name", "logo", "--multicolor");
   lib.run("add", lib.source('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="fill-opacity:.5;stroke-linecap:round" data-set="x"><path d="M0 0h5v5H0z" fill="none" stroke="#000"/></svg>', "styled.svg"), "--name", "styled");
-  pkg = installBuiltPackage(lib, { only: "react", inRepo: true });
+  lib.run("add", lib.source(HOME, "star.svg"), "--name", "star");
+  lib.run("rename", "star", "sparkle");
+  pkg = installBuiltPackage(lib, { only: "react", inRepo: true, version: "1.0.0" });
   if (pkg.build.status !== 0) throw new Error(`build failed: ${pkg.build.stderr}`);
   const r = pkg.run(APP);
   if (r.status !== 0) throw new Error(`render failed: ${r.stderr}`);
@@ -39,7 +43,7 @@ beforeAll(() => {
 afterAll(() => pkg?.cleanup());
 
 test("each Icon is its own named component export of the /react subpath", () => {
-  expect(out.exports).toEqual(["IconArrowUp", "IconHome", "IconLogo", "IconStyled"]);
+  expect(out.exports).toEqual(["IconArrowUp", "IconHome", "IconLogo", "IconSparkle", "IconStar", "IconStyled"]);
   expect(out.home).toContain("<svg");
   expect(out.home).toContain("<path");
 });
@@ -85,4 +89,9 @@ test("the /react subpath ships type declarations for exactly the exported Icons"
   expect(bad.status).not.toBe(0);
   const wrongProp = pkg.typecheck('import { IconHome } from "@raphaelmdcoelho/iconic/react";\nexport const el = IconHome({ colour: "red" });\n');
   expect(wrongProp.status).not.toBe(0);
+});
+
+test("a renamed Icon's old name is still exported as a deprecated component", () => {
+  expect(out.exports).toContain("IconStar");
+  expect(readFileSync(join(pkg.distDir, "react/index.d.ts"), "utf8")).toMatch(/@deprecated[^\n]*IconSparkle[^\n]*\n[^\n]*IconStar/);
 });

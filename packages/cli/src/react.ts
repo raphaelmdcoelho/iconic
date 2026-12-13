@@ -1,5 +1,5 @@
 import { writeSubpath } from "./subpath.ts";
-import { componentName, type LibraryIcon, splitSvg } from "./icon-svg.ts";
+import { componentName, deprecation, type LibraryIcon, splitSvg } from "./icon-svg.ts";
 
 // Shared by every component in the file; each Icon only contributes its root attributes and inner markup.
 const RUNTIME = `import { createElement } from "react";
@@ -45,15 +45,15 @@ const styleObject = (css: string) =>
 
 /** Writes one React component per Icon to outDir/react. */
 export function buildReact(icons: LibraryIcon[], outDir: string): void {
-  const components = icons.map(({ name, svg }) => {
+  const components = icons.map(({ name, svg, deprecatedFor }) => {
     const { attributes, inner } = splitSvg(svg);
     const root = Object.fromEntries(attributes.map(([n, v]) => (n === "style" ? ["style", styleObject(v)] : [reactProp(n), v])));
-    return { id: componentName(name), root, inner };
+    return { id: componentName(name), root, inner, notice: deprecation(deprecatedFor, componentName) };
   });
   writeSubpath(outDir, "react", {
     "index.js":
       RUNTIME +
       components.map(({ id, root, inner }) => `\nexport const ${id} = /*#__PURE__*/ createIcon(${JSON.stringify(root)}, ${JSON.stringify(inner)});\n`).join(""),
-    "index.d.ts": DECLARATIONS + components.map(({ id }) => `export declare const ${id}: IconComponent;\n`).join(""),
+    "index.d.ts": DECLARATIONS + components.map(({ id, notice }) => `${notice}export declare const ${id}: IconComponent;\n`).join(""),
   });
 }

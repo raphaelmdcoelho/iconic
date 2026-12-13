@@ -1,13 +1,19 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+export interface Alias {
+  name: string;
+  /** The Package version current when the Icon was renamed; decides when the Alias expires. */
+  since: string;
+}
+
 export interface ManifestEntry {
   name: string;
   set?: string;
   tags: string[];
   multicolor?: boolean;
   /** Former names, kept so Consumers using them keep working for a while. */
-  aliases?: string[];
+  aliases?: Alias[];
 }
 
 export interface Manifest {
@@ -19,7 +25,7 @@ export const KEBAB_CASE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** The message for a name that cannot be used because another Icon already holds it as an Alias, or null. */
 export function aliasClash(manifest: Manifest, name: string, except?: ManifestEntry): string | null {
-  const holder = manifest.icons.find((icon) => icon !== except && icon.aliases?.includes(name));
+  const holder = manifest.icons.find((icon) => icon !== except && icon.aliases?.some((alias) => alias.name === name));
   return holder ? `"${name}" is an Alias of "${holder.name}"` : null;
 }
 
